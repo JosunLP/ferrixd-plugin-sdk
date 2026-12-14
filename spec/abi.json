@@ -1,7 +1,7 @@
 {
   "abi": 4,
   "module": "ferrix",
-  "notes": "Machine-readable summary of the ferrixd plugin ABI (docs/reference/plugin-abi.md in ferrixd). Every SDK in this repository binds exactly these imports and hooks; tools/check-bindings.py verifies it.",
+  "notes": "Machine-readable summary of the ferrixd plugin ABI (docs/reference/plugin-abi.md in ferrixd). Every SDK in this repository binds exactly these imports and hooks; scripts/check-bindings.py verifies it.",
   "required_exports": {
     "memory": "linear memory",
     "alloc": { "params": ["i32"], "results": ["i32"] }

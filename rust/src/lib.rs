@@ -61,7 +61,11 @@ impl From<()> for Verdict {
 impl From<bool> for Verdict {
     /// `true` blocks.
     fn from(block: bool) -> Verdict {
-        if block { Verdict::Block } else { Verdict::Allow }
+        if block {
+            Verdict::Block
+        } else {
+            Verdict::Allow
+        }
     }
 }
 
@@ -98,7 +102,14 @@ pub mod raw {
         pub fn random_bytes(out: *mut u8, len: i32) -> i32;
         pub fn send_notice(tptr: *const u8, tlen: i32, ptr: *const u8, len: i32) -> i32;
         pub fn send_message(tptr: *const u8, tlen: i32, ptr: *const u8, len: i32) -> i32;
-        pub fn kick(cptr: *const u8, clen: i32, nptr: *const u8, nlen: i32, rptr: *const u8, rlen: i32) -> i32;
+        pub fn kick(
+            cptr: *const u8,
+            clen: i32,
+            nptr: *const u8,
+            nlen: i32,
+            rptr: *const u8,
+            rlen: i32,
+        ) -> i32;
         pub fn set_mode(cptr: *const u8, clen: i32, mptr: *const u8, mlen: i32) -> i32;
         pub fn set_topic(cptr: *const u8, clen: i32, tptr: *const u8, tlen: i32) -> i32;
         pub fn kline(mptr: *const u8, mlen: i32, rptr: *const u8, rlen: i32) -> i32;
@@ -121,29 +132,82 @@ pub mod raw {
     pub unsafe fn log_at(level: i32, ptr: *const u8, len: i32) {}
     pub unsafe fn set_text(ptr: *const u8, len: i32) {}
     pub unsafe fn set_reason(ptr: *const u8, len: i32) {}
-    pub unsafe fn kv_set(kptr: *const u8, klen: i32, vptr: *const u8, vlen: i32) -> i32 { 0 }
-    pub unsafe fn kv_get(kptr: *const u8, klen: i32, out: *mut u8, cap: i32) -> i32 { -1 }
-    pub unsafe fn now_ms() -> i64 { 0 }
-    pub unsafe fn channel_members(cptr: *const u8, clen: i32, out: *mut u8, cap: i32) -> i32 { -1 }
-    pub unsafe fn user_info(nptr: *const u8, nlen: i32, out: *mut u8, cap: i32) -> i32 { -1 }
-    pub unsafe fn user_channels(nptr: *const u8, nlen: i32, out: *mut u8, cap: i32) -> i32 { -1 }
-    pub unsafe fn channel_info(cptr: *const u8, clen: i32, out: *mut u8, cap: i32) -> i32 { -1 }
-    pub unsafe fn server_info(out: *mut u8, cap: i32) -> i32 { -1 }
-    pub unsafe fn config_get(kptr: *const u8, klen: i32, out: *mut u8, cap: i32) -> i32 { -1 }
-    pub unsafe fn random_bytes(out: *mut u8, len: i32) -> i32 { -1 }
-    pub unsafe fn send_notice(tptr: *const u8, tlen: i32, ptr: *const u8, len: i32) -> i32 { 0 }
-    pub unsafe fn send_message(tptr: *const u8, tlen: i32, ptr: *const u8, len: i32) -> i32 { 0 }
-    pub unsafe fn kick(cptr: *const u8, clen: i32, nptr: *const u8, nlen: i32, rptr: *const u8, rlen: i32) -> i32 { 0 }
-    pub unsafe fn set_mode(cptr: *const u8, clen: i32, mptr: *const u8, mlen: i32) -> i32 { 0 }
-    pub unsafe fn set_topic(cptr: *const u8, clen: i32, tptr: *const u8, tlen: i32) -> i32 { 0 }
-    pub unsafe fn kline(mptr: *const u8, mlen: i32, rptr: *const u8, rlen: i32) -> i32 { 0 }
-    pub unsafe fn gline(mptr: *const u8, mlen: i32, rptr: *const u8, rlen: i32) -> i32 { 0 }
-    pub unsafe fn connect(nptr: *const u8, nlen: i32) -> i32 { 0 }
-    pub unsafe fn squit(sptr: *const u8, slen: i32, rptr: *const u8, rlen: i32) -> i32 { 0 }
-    pub unsafe fn http_request(ptr: *const u8, len: i32) -> i32 { -1 }
-    pub unsafe fn bot_join(cptr: *const u8, clen: i32) -> i32 { 0 }
-    pub unsafe fn bot_part(cptr: *const u8, clen: i32, rptr: *const u8, rlen: i32) -> i32 { 0 }
-    pub unsafe fn bot_say(ptr: *const u8, len: i32) -> i32 { 0 }
+    pub unsafe fn kv_set(kptr: *const u8, klen: i32, vptr: *const u8, vlen: i32) -> i32 {
+        0
+    }
+    pub unsafe fn kv_get(kptr: *const u8, klen: i32, out: *mut u8, cap: i32) -> i32 {
+        -1
+    }
+    pub unsafe fn now_ms() -> i64 {
+        0
+    }
+    pub unsafe fn channel_members(cptr: *const u8, clen: i32, out: *mut u8, cap: i32) -> i32 {
+        -1
+    }
+    pub unsafe fn user_info(nptr: *const u8, nlen: i32, out: *mut u8, cap: i32) -> i32 {
+        -1
+    }
+    pub unsafe fn user_channels(nptr: *const u8, nlen: i32, out: *mut u8, cap: i32) -> i32 {
+        -1
+    }
+    pub unsafe fn channel_info(cptr: *const u8, clen: i32, out: *mut u8, cap: i32) -> i32 {
+        -1
+    }
+    pub unsafe fn server_info(out: *mut u8, cap: i32) -> i32 {
+        -1
+    }
+    pub unsafe fn config_get(kptr: *const u8, klen: i32, out: *mut u8, cap: i32) -> i32 {
+        -1
+    }
+    pub unsafe fn random_bytes(out: *mut u8, len: i32) -> i32 {
+        -1
+    }
+    pub unsafe fn send_notice(tptr: *const u8, tlen: i32, ptr: *const u8, len: i32) -> i32 {
+        0
+    }
+    pub unsafe fn send_message(tptr: *const u8, tlen: i32, ptr: *const u8, len: i32) -> i32 {
+        0
+    }
+    pub unsafe fn kick(
+        cptr: *const u8,
+        clen: i32,
+        nptr: *const u8,
+        nlen: i32,
+        rptr: *const u8,
+        rlen: i32,
+    ) -> i32 {
+        0
+    }
+    pub unsafe fn set_mode(cptr: *const u8, clen: i32, mptr: *const u8, mlen: i32) -> i32 {
+        0
+    }
+    pub unsafe fn set_topic(cptr: *const u8, clen: i32, tptr: *const u8, tlen: i32) -> i32 {
+        0
+    }
+    pub unsafe fn kline(mptr: *const u8, mlen: i32, rptr: *const u8, rlen: i32) -> i32 {
+        0
+    }
+    pub unsafe fn gline(mptr: *const u8, mlen: i32, rptr: *const u8, rlen: i32) -> i32 {
+        0
+    }
+    pub unsafe fn connect(nptr: *const u8, nlen: i32) -> i32 {
+        0
+    }
+    pub unsafe fn squit(sptr: *const u8, slen: i32, rptr: *const u8, rlen: i32) -> i32 {
+        0
+    }
+    pub unsafe fn http_request(ptr: *const u8, len: i32) -> i32 {
+        -1
+    }
+    pub unsafe fn bot_join(cptr: *const u8, clen: i32) -> i32 {
+        0
+    }
+    pub unsafe fn bot_part(cptr: *const u8, clen: i32, rptr: *const u8, rlen: i32) -> i32 {
+        0
+    }
+    pub unsafe fn bot_say(ptr: *const u8, len: i32) -> i32 {
+        0
+    }
 }
 
 // ------------------------------------------------------------------ payload
@@ -156,7 +220,9 @@ thread_local! {
 #[doc(hidden)]
 #[unsafe(no_mangle)]
 pub extern "C" fn alloc(len: i32) -> i32 {
-    let Ok(len) = usize::try_from(len) else { return i32::MAX };
+    let Ok(len) = usize::try_from(len) else {
+        return i32::MAX;
+    };
     if len > MAX_PAYLOAD {
         // An address beyond any memory: the host's write fails and the event
         // is allowed (fail-open) — the instance stays healthy.
@@ -164,7 +230,7 @@ pub extern "C" fn alloc(len: i32) -> i32 {
     }
     PAYLOAD.with_borrow_mut(|buf| {
         if buf.len() < len.max(1) {
-            buf.resize(len.max(1).next_power_of_two().max(4096).min(MAX_PAYLOAD), 0);
+            buf.resize(len.max(1).next_power_of_two().clamp(4096, MAX_PAYLOAD), 0);
         }
         buf.as_mut_ptr() as i32
     })
@@ -205,7 +271,10 @@ pub unsafe fn payload_text(ptr: i32, len: i32) -> String {
 pub unsafe fn payload_json(ptr: i32, len: i32) -> Json {
     // SAFETY: forwarded.
     let bytes = unsafe { payload_bytes(ptr, len) };
-    std::str::from_utf8(bytes).ok().and_then(Json::parse).unwrap_or(Json::Null)
+    std::str::from_utf8(bytes)
+        .ok()
+        .and_then(Json::parse)
+        .unwrap_or(Json::Null)
 }
 
 /// Define a hook export.
@@ -521,8 +590,17 @@ pub struct HttpRequest<'a> {
 ///
 /// See [`HttpError`].
 pub fn http_request(req: &HttpRequest<'_>) -> Result<i32, HttpError> {
-    let headers = Json::Object(req.headers.iter().map(|(k, v)| ((*k).to_owned(), Json::from(*v))).collect());
-    let method = if req.method.is_empty() { "GET" } else { req.method };
+    let headers = Json::Object(
+        req.headers
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), Json::from(*v)))
+            .collect(),
+    );
+    let method = if req.method.is_empty() {
+        "GET"
+    } else {
+        req.method
+    };
     let json = json::object([
         ("method", method.into()),
         ("url", req.url.into()),
@@ -580,7 +658,11 @@ pub fn bot_say(msg: &BotSay<'_>) -> bool {
 
 /// Shorthand for a plain bot message.
 pub fn bot_send(target: &str, text: &str) -> bool {
-    bot_say(&BotSay { target, text, ..BotSay::default() })
+    bot_say(&BotSay {
+        target,
+        text,
+        ..BotSay::default()
+    })
 }
 
 #[cfg(test)]

@@ -5,6 +5,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+keywords = ["ferrixd", "wasm", "plugin", "testing"]
+categories = ["development-tools::testing", "wasm"]
 
 [dependencies]
 anyhow = "1"

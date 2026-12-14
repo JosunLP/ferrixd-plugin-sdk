@@ -97,8 +97,17 @@ pub const IMPORTS: &[(&str, Option<&str>)] = &[
 
 /// Every capability name ferrixd knows.
 pub const CAPABILITIES: &[&str] = &[
-    "send_notice", "send_message", "kick", "mode", "topic", "kline", "gline", "connect",
-    "squit", "http", "bot",
+    "send_notice",
+    "send_message",
+    "kick",
+    "mode",
+    "topic",
+    "kline",
+    "gline",
+    "connect",
+    "squit",
+    "http",
+    "bot",
 ];
 
 /// The scripted server state the query imports answer from.
@@ -131,19 +140,56 @@ pub struct World {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum Action {
-    Notice { target: String, text: String },
-    Message { target: String, text: String },
-    Kick { channel: String, nick: String, reason: String },
-    Mode { channel: String, modes: String },
-    Topic { channel: String, topic: String },
-    Kline { mask: String, reason: String },
-    Gline { mask: String, reason: String },
-    Connect { server: String },
-    Squit { server: String, reason: String },
-    Http { id: i32, request: Value },
-    BotJoin { channel: String },
-    BotPart { channel: String, reason: String },
-    BotSay { request: Value },
+    Notice {
+        target: String,
+        text: String,
+    },
+    Message {
+        target: String,
+        text: String,
+    },
+    Kick {
+        channel: String,
+        nick: String,
+        reason: String,
+    },
+    Mode {
+        channel: String,
+        modes: String,
+    },
+    Topic {
+        channel: String,
+        topic: String,
+    },
+    Kline {
+        mask: String,
+        reason: String,
+    },
+    Gline {
+        mask: String,
+        reason: String,
+    },
+    Connect {
+        server: String,
+    },
+    Squit {
+        server: String,
+        reason: String,
+    },
+    Http {
+        id: i32,
+        request: Value,
+    },
+    BotJoin {
+        channel: String,
+    },
+    BotPart {
+        channel: String,
+        reason: String,
+    },
+    BotSay {
+        request: Value,
+    },
 }
 
 /// One log line a plugin wrote.
@@ -190,7 +236,10 @@ struct State {
 
 impl State {
     fn granted(&self, cap: &str) -> bool {
-        self.world.grants.as_ref().is_none_or(|g| g.iter().any(|c| c == cap))
+        self.world
+            .grants
+            .as_ref()
+            .is_none_or(|g| g.iter().any(|c| c == cap))
     }
 
     fn queue(&mut self, cap: &str, action: Action) -> i32 {
@@ -199,7 +248,9 @@ impl State {
             return 1;
         }
         if self.call.actions.len() >= MAX_ACTIONS_PER_CALL {
-            self.call.refused.push(format!("{cap}: more than {MAX_ACTIONS_PER_CALL} actions in one call"));
+            self.call.refused.push(format!(
+                "{cap}: more than {MAX_ACTIONS_PER_CALL} actions in one call"
+            ));
             return 1;
         }
         self.call.actions.push(action);
@@ -255,10 +306,10 @@ pub fn inspect(wasm: &[u8]) -> Result<Inspection> {
         let name = format!("{}.{}", import.module(), import.name());
         if import.module() != "ferrix" || !IMPORTS.iter().any(|(n, _)| *n == import.name()) {
             out.foreign_imports.push(name.clone());
-        } else if let Some((_, Some(cap))) = IMPORTS.iter().find(|(n, _)| *n == import.name()) {
-            if !out.capabilities.iter().any(|c| c == cap) {
-                out.capabilities.push((*cap).to_owned());
-            }
+        } else if let Some((_, Some(cap))) = IMPORTS.iter().find(|(n, _)| *n == import.name())
+            && !out.capabilities.iter().any(|c| c == cap)
+        {
+            out.capabilities.push((*cap).to_owned());
         }
         out.imports.push(name);
     }
@@ -353,11 +404,17 @@ fn sanitize(text: &str, max: usize, strip_all_controls: bool) -> String {
 fn valid_target(target: &str) -> bool {
     !target.is_empty()
         && target.len() <= MAX_TARGET_BYTES
-        && !target.chars().any(|c| c.is_whitespace() || c.is_control() || ",*?!".contains(c))
+        && !target
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || ",*?!".contains(c))
 }
 
 fn lookup<'a, T>(map: &'a BTreeMap<String, T>, key: &str) -> Option<&'a T> {
-    map.get(key).or_else(|| map.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v))
+    map.get(key).or_else(|| {
+        map.iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(key))
+            .map(|(_, v)| v)
+    })
 }
 
 fn json_query(caller: &mut Caller<'_, State>, out: i32, cap: i32, value: Option<String>) -> i32 {
@@ -371,82 +428,138 @@ type Linked = Linker<State>;
 
 macro_rules! action2 {
     ($linker:expr, $name:literal, $cap:literal, |$a:ident, $b:ident| $build:expr) => {
-        $linker.func_wrap("ferrix", $name, |mut caller: Caller<'_, State>, ap: i32, al: i32, bp: i32, bl: i32| -> i32 {
-            let (Some($a), Some($b)) = (read_string(&caller, ap, al, 4096), read_string(&caller, bp, bl, 4096)) else {
-                return 1;
-            };
-            let action: Option<Action> = $build;
-            match action {
-                Some(action) => caller.data_mut().queue($cap, action),
-                None => {
-                    caller.data_mut().call.refused.push(format!("{}: invalid arguments", $name));
-                    1
+        $linker.func_wrap(
+            "ferrix",
+            $name,
+            |mut caller: Caller<'_, State>, ap: i32, al: i32, bp: i32, bl: i32| -> i32 {
+                let (Some($a), Some($b)) = (
+                    read_string(&caller, ap, al, 4096),
+                    read_string(&caller, bp, bl, 4096),
+                ) else {
+                    return 1;
+                };
+                let action: Option<Action> = $build;
+                match action {
+                    Some(action) => caller.data_mut().queue($cap, action),
+                    None => {
+                        caller
+                            .data_mut()
+                            .call
+                            .refused
+                            .push(format!("{}: invalid arguments", $name));
+                        1
+                    }
                 }
-            }
-        })?;
+            },
+        )?;
     };
 }
 
 fn register(linker: &mut Linked) -> Result<()> {
-    linker.func_wrap("ferrix", "log", |mut caller: Caller<'_, State>, ptr: i32, len: i32| {
-        if let Some(text) = read_string(&caller, ptr, len, 4096) {
-            caller.data_mut().log("info", text);
-        }
-    })?;
-    linker.func_wrap("ferrix", "log_at", |mut caller: Caller<'_, State>, level: i32, ptr: i32, len: i32| {
-        if let Some(text) = read_string(&caller, ptr, len, 4096) {
-            let level = match level {
-                0 => "debug",
-                2 => "warn",
-                3 => "error",
-                _ => "info",
+    linker.func_wrap(
+        "ferrix",
+        "log",
+        |mut caller: Caller<'_, State>, ptr: i32, len: i32| {
+            if let Some(text) = read_string(&caller, ptr, len, 4096) {
+                caller.data_mut().log("info", text);
+            }
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "log_at",
+        |mut caller: Caller<'_, State>, level: i32, ptr: i32, len: i32| {
+            if let Some(text) = read_string(&caller, ptr, len, 4096) {
+                let level = match level {
+                    0 => "debug",
+                    2 => "warn",
+                    3 => "error",
+                    _ => "info",
+                };
+                caller.data_mut().log(level, text);
+            }
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "set_text",
+        |mut caller: Caller<'_, State>, ptr: i32, len: i32| {
+            let Some(text) = read_string(&caller, ptr, len, 4096) else {
+                return;
             };
-            caller.data_mut().log(level, text);
-        }
-    })?;
-    linker.func_wrap("ferrix", "set_text", |mut caller: Caller<'_, State>, ptr: i32, len: i32| {
-        let Some(text) = read_string(&caller, ptr, len, 4096) else { return };
-        let state = caller.data_mut();
-        if !state.allow_replace {
-            state.log("warn", "[mockhost] ferrix.set_text outside a message hook ignored".into());
-            return;
-        }
-        let text = sanitize(&text, MAX_TEXT_BYTES, false);
-        if !text.is_empty() {
-            state.call.replacement = Some(text);
-        }
-    })?;
-    linker.func_wrap("ferrix", "set_reason", |mut caller: Caller<'_, State>, ptr: i32, len: i32| {
-        let Some(text) = read_string(&caller, ptr, len, 1024) else { return };
-        let reason = sanitize(&text, MAX_REASON_BYTES, true);
-        if !reason.is_empty() {
-            caller.data_mut().call.reason = Some(reason);
-        }
-    })?;
-    linker.func_wrap("ferrix", "kv_set", |mut caller: Caller<'_, State>, kp: i32, kl: i32, vp: i32, vl: i32| -> i32 {
-        let Some(key) = read_string(&caller, kp, kl, MAX_KV_KEY_BYTES + 1) else { return 1 };
-        let Some(value) = read_bytes(&caller, vp, vl, MAX_KV_VALUE_BYTES + 1) else { return 1 };
-        let kv = &mut caller.data_mut().kv;
-        if key.is_empty() || key.len() > MAX_KV_KEY_BYTES || value.len() > MAX_KV_VALUE_BYTES {
-            return 1;
-        }
-        if value.is_empty() {
-            kv.remove(&key);
-            return 0;
-        }
-        let others: usize = kv.iter().filter(|(k, _)| **k != key).map(|(k, v)| k.len() + v.len()).sum();
-        let new_key = !kv.contains_key(&key);
-        if (new_key && kv.len() >= MAX_KV_KEYS) || others + key.len() + value.len() > MAX_KV_TOTAL_BYTES {
-            return 1;
-        }
-        kv.insert(key, value);
-        0
-    })?;
-    linker.func_wrap("ferrix", "kv_get", |mut caller: Caller<'_, State>, kp: i32, kl: i32, out: i32, cap: i32| -> i32 {
-        let Some(key) = read_string(&caller, kp, kl, MAX_KV_KEY_BYTES + 1) else { return -1 };
-        let Some(value) = caller.data().kv.get(&key).cloned() else { return -1 };
-        write_back(&mut caller, out, cap, &value)
-    })?;
+            let state = caller.data_mut();
+            if !state.allow_replace {
+                state.log(
+                    "warn",
+                    "[mockhost] ferrix.set_text outside a message hook ignored".into(),
+                );
+                return;
+            }
+            let text = sanitize(&text, MAX_TEXT_BYTES, false);
+            if !text.is_empty() {
+                state.call.replacement = Some(text);
+            }
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "set_reason",
+        |mut caller: Caller<'_, State>, ptr: i32, len: i32| {
+            let Some(text) = read_string(&caller, ptr, len, 1024) else {
+                return;
+            };
+            let reason = sanitize(&text, MAX_REASON_BYTES, true);
+            if !reason.is_empty() {
+                caller.data_mut().call.reason = Some(reason);
+            }
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "kv_set",
+        |mut caller: Caller<'_, State>, kp: i32, kl: i32, vp: i32, vl: i32| -> i32 {
+            let Some(key) = read_string(&caller, kp, kl, MAX_KV_KEY_BYTES + 1) else {
+                return 1;
+            };
+            let Some(value) = read_bytes(&caller, vp, vl, MAX_KV_VALUE_BYTES + 1) else {
+                return 1;
+            };
+            let kv = &mut caller.data_mut().kv;
+            if key.is_empty() || key.len() > MAX_KV_KEY_BYTES || value.len() > MAX_KV_VALUE_BYTES {
+                return 1;
+            }
+            if value.is_empty() {
+                kv.remove(&key);
+                return 0;
+            }
+            let others: usize = kv
+                .iter()
+                .filter(|(k, _)| **k != key)
+                .map(|(k, v)| k.len() + v.len())
+                .sum();
+            let new_key = !kv.contains_key(&key);
+            if (new_key && kv.len() >= MAX_KV_KEYS)
+                || others + key.len() + value.len() > MAX_KV_TOTAL_BYTES
+            {
+                return 1;
+            }
+            kv.insert(key, value);
+            0
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "kv_get",
+        |mut caller: Caller<'_, State>, kp: i32, kl: i32, out: i32, cap: i32| -> i32 {
+            let Some(key) = read_string(&caller, kp, kl, MAX_KV_KEY_BYTES + 1) else {
+                return -1;
+            };
+            let Some(value) = caller.data().kv.get(&key).cloned() else {
+                return -1;
+            };
+            write_back(&mut caller, out, cap, &value)
+        },
+    )?;
     linker.func_wrap("ferrix", "now_ms", |caller: Caller<'_, State>| -> i64 {
         caller.data().world.now_ms.unwrap_or_else(|| {
             std::time::SystemTime::now()
@@ -454,26 +567,52 @@ fn register(linker: &mut Linked) -> Result<()> {
                 .map_or(0, |d| d.as_millis() as i64)
         })
     })?;
-    linker.func_wrap("ferrix", "channel_members", |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
-        let Some(name) = read_string(&caller, p, l, 512) else { return -1 };
-        let json = lookup(&caller.data().world.members, &name).map(|m| serde_json::to_string(m).unwrap());
-        json_query(&mut caller, out, cap, json)
-    })?;
-    linker.func_wrap("ferrix", "user_info", |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
-        let Some(name) = read_string(&caller, p, l, 512) else { return -1 };
-        let json = lookup(&caller.data().world.users, &name).map(Value::to_string);
-        json_query(&mut caller, out, cap, json)
-    })?;
-    linker.func_wrap("ferrix", "user_channels", |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
-        let Some(name) = read_string(&caller, p, l, 512) else { return -1 };
-        let json = lookup(&caller.data().world.user_channels, &name).map(|m| serde_json::to_string(m).unwrap());
-        json_query(&mut caller, out, cap, json)
-    })?;
-    linker.func_wrap("ferrix", "channel_info", |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
-        let Some(name) = read_string(&caller, p, l, 512) else { return -1 };
-        let json = lookup(&caller.data().world.channels, &name).map(Value::to_string);
-        json_query(&mut caller, out, cap, json)
-    })?;
+    linker.func_wrap(
+        "ferrix",
+        "channel_members",
+        |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
+            let Some(name) = read_string(&caller, p, l, 512) else {
+                return -1;
+            };
+            let json = lookup(&caller.data().world.members, &name)
+                .map(|m| serde_json::to_string(m).unwrap());
+            json_query(&mut caller, out, cap, json)
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "user_info",
+        |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
+            let Some(name) = read_string(&caller, p, l, 512) else {
+                return -1;
+            };
+            let json = lookup(&caller.data().world.users, &name).map(Value::to_string);
+            json_query(&mut caller, out, cap, json)
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "user_channels",
+        |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
+            let Some(name) = read_string(&caller, p, l, 512) else {
+                return -1;
+            };
+            let json = lookup(&caller.data().world.user_channels, &name)
+                .map(|m| serde_json::to_string(m).unwrap());
+            json_query(&mut caller, out, cap, json)
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "channel_info",
+        |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
+            let Some(name) = read_string(&caller, p, l, 512) else {
+                return -1;
+            };
+            let json = lookup(&caller.data().world.channels, &name).map(Value::to_string);
+            json_query(&mut caller, out, cap, json)
+        },
+    )?;
     linker.func_wrap("ferrix", "server_info", |mut caller: Caller<'_, State>, out: i32, cap: i32| -> i32 {
         let json = caller.data().world.server.clone().unwrap_or_else(|| {
             serde_json::json!({"name":"mock.ferrixd","sid":"0MK","network":"MockNet","version":"mockhost",
@@ -481,121 +620,253 @@ fn register(linker: &mut Linked) -> Result<()> {
         });
         write_back(&mut caller, out, cap, json.to_string().as_bytes())
     })?;
-    linker.func_wrap("ferrix", "config_get", |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
-        let Some(key) = read_string(&caller, p, l, 512) else { return -1 };
-        let value = caller.data().world.config.get(&key).cloned();
-        json_query(&mut caller, out, cap, value)
-    })?;
-    linker.func_wrap("ferrix", "random_bytes", |mut caller: Caller<'_, State>, out: i32, len: i32| -> i32 {
-        let len = (len.max(0) as usize).min(MAX_RANDOM_BYTES);
-        let state = caller.data_mut();
-        let buf: Vec<u8> = if state.world.random.is_empty() {
-            let mut buf = vec![0u8; len];
-            if getrandom::fill(&mut buf).is_err() {
+    linker.func_wrap(
+        "ferrix",
+        "config_get",
+        |mut caller: Caller<'_, State>, p: i32, l: i32, out: i32, cap: i32| -> i32 {
+            let Some(key) = read_string(&caller, p, l, 512) else {
+                return -1;
+            };
+            let value = caller.data().world.config.get(&key).cloned();
+            json_query(&mut caller, out, cap, value)
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "random_bytes",
+        |mut caller: Caller<'_, State>, out: i32, len: i32| -> i32 {
+            let len = (len.max(0) as usize).min(MAX_RANDOM_BYTES);
+            let state = caller.data_mut();
+            let buf: Vec<u8> = if state.world.random.is_empty() {
+                let mut buf = vec![0u8; len];
+                if getrandom::fill(&mut buf).is_err() {
+                    return -1;
+                }
+                buf
+            } else {
+                (0..len)
+                    .map(|_| {
+                        let b = state.world.random[state.random_pos % state.world.random.len()];
+                        state.random_pos += 1;
+                        b
+                    })
+                    .collect()
+            };
+            let written = write_back(&mut caller, out, len as i32, &buf);
+            if written < 0 { -1 } else { written }
+        },
+    )?;
+
+    action2!(linker, "send_notice", "send_notice", |target, text| {
+        valid_target(&target).then(|| Action::Notice {
+            target,
+            text: sanitize(&text, MAX_TEXT_BYTES, false),
+        })
+    });
+    action2!(linker, "send_message", "send_message", |target, text| {
+        valid_target(&target).then(|| Action::Message {
+            target,
+            text: sanitize(&text, MAX_TEXT_BYTES, false),
+        })
+    });
+    action2!(linker, "set_mode", "mode", |channel, modes| {
+        let ok = valid_target(&channel) && channel.starts_with('#') && !modes.trim().is_empty();
+        ok.then_some(Action::Mode { channel, modes })
+    });
+    action2!(linker, "set_topic", "topic", |channel, topic| {
+        (valid_target(&channel) && channel.starts_with('#')).then(|| Action::Topic {
+            channel,
+            topic: sanitize(&topic, 390, true),
+        })
+    });
+    action2!(linker, "kline", "kline", |mask, reason| (!mask.is_empty()
+        && mask.len() <= 128
+        && !mask.starts_with(':')
+        && !mask.contains(char::is_whitespace))
+    .then(|| Action::Kline {
+        mask,
+        reason: sanitize(&reason, MAX_REASON_BYTES, true)
+    }));
+    action2!(linker, "gline", "gline", |mask, reason| (!mask.is_empty()
+        && mask.len() <= 128
+        && !mask.starts_with(':')
+        && !mask.contains(char::is_whitespace))
+    .then(|| Action::Gline {
+        mask,
+        reason: sanitize(&reason, MAX_REASON_BYTES, true)
+    }));
+    action2!(linker, "squit", "squit", |server, reason| (!server
+        .is_empty())
+    .then(|| Action::Squit {
+        server,
+        reason: sanitize(&reason, MAX_REASON_BYTES, true)
+    }));
+    action2!(linker, "bot_part", "bot", |channel, reason| channel
+        .starts_with('#')
+        .then(|| Action::BotPart {
+            channel,
+            reason: sanitize(&reason, MAX_REASON_BYTES, true)
+        }));
+
+    linker.func_wrap(
+        "ferrix",
+        "kick",
+        |mut caller: Caller<'_, State>,
+         cp: i32,
+         cl: i32,
+         np: i32,
+         nl: i32,
+         rp: i32,
+         rl: i32|
+         -> i32 {
+            let (Some(channel), Some(nick), Some(reason)) = (
+                read_string(&caller, cp, cl, 512),
+                read_string(&caller, np, nl, 512),
+                read_string(&caller, rp, rl, 1024),
+            ) else {
+                return 1;
+            };
+            if !channel.starts_with('#') || !valid_target(&channel) || !valid_target(&nick) {
+                caller
+                    .data_mut()
+                    .call
+                    .refused
+                    .push("kick: invalid arguments".into());
+                return 1;
+            }
+            let mut reason = sanitize(&reason, MAX_REASON_BYTES, true);
+            if reason.is_empty() {
+                reason = format!("Kicked by {}", caller.data().name);
+            }
+            caller.data_mut().queue(
+                "kick",
+                Action::Kick {
+                    channel,
+                    nick,
+                    reason,
+                },
+            )
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "connect",
+        |mut caller: Caller<'_, State>, p: i32, l: i32| -> i32 {
+            let Some(server) = read_string(&caller, p, l, 256) else {
+                return 1;
+            };
+            if server.is_empty() {
+                return 1;
+            }
+            caller
+                .data_mut()
+                .queue("connect", Action::Connect { server })
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "bot_join",
+        |mut caller: Caller<'_, State>, p: i32, l: i32| -> i32 {
+            let Some(channel) = read_string(&caller, p, l, 512) else {
+                return 1;
+            };
+            if !channel.starts_with('#') || !valid_target(&channel) {
+                caller
+                    .data_mut()
+                    .call
+                    .refused
+                    .push("bot_join: invalid channel".into());
+                return 1;
+            }
+            caller.data_mut().queue("bot", Action::BotJoin { channel })
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "bot_say",
+        |mut caller: Caller<'_, State>, p: i32, l: i32| -> i32 {
+            let Some(raw) = read_string(&caller, p, l, MAX_BOT_SAY_BYTES * 4) else {
+                return 1;
+            };
+            let Ok(request) = serde_json::from_str::<Value>(&raw) else {
+                caller
+                    .data_mut()
+                    .call
+                    .refused
+                    .push(format!("bot_say: malformed JSON: {raw}"));
+                return 1;
+            };
+            let target_ok = request
+                .get("target")
+                .and_then(Value::as_str)
+                .is_some_and(valid_target);
+            let text_ok = request
+                .get("text")
+                .and_then(Value::as_str)
+                .is_some_and(|t| !t.is_empty());
+            if !target_ok || !text_ok {
+                caller
+                    .data_mut()
+                    .call
+                    .refused
+                    .push(format!("bot_say: needs \"target\" and \"text\": {raw}"));
+                return 1;
+            }
+            caller.data_mut().queue("bot", Action::BotSay { request })
+        },
+    )?;
+    linker.func_wrap(
+        "ferrix",
+        "http_request",
+        |mut caller: Caller<'_, State>, p: i32, l: i32| -> i32 {
+            let Some(raw) = read_string(&caller, p, l, 64 * 1024) else {
+                return -2;
+            };
+            if !caller.data().granted("http") {
+                caller
+                    .data_mut()
+                    .call
+                    .refused
+                    .push("http: not granted".into());
                 return -1;
             }
-            buf
-        } else {
-            (0..len)
-                .map(|_| {
-                    let b = state.world.random[state.random_pos % state.world.random.len()];
-                    state.random_pos += 1;
-                    b
-                })
-                .collect()
-        };
-        let written = write_back(&mut caller, out, len as i32, &buf);
-        if written < 0 { -1 } else { written }
-    })?;
-
-    action2!(linker, "send_notice", "send_notice", |target, text| valid_target(&target)
-        .then(|| Action::Notice { target, text: sanitize(&text, MAX_TEXT_BYTES, false) }));
-    action2!(linker, "send_message", "send_message", |target, text| valid_target(&target)
-        .then(|| Action::Message { target, text: sanitize(&text, MAX_TEXT_BYTES, false) }));
-    action2!(linker, "set_mode", "mode", |channel, modes| (valid_target(&channel) && channel.starts_with('#') && !modes.trim().is_empty())
-        .then(|| Action::Mode { channel, modes }));
-    action2!(linker, "set_topic", "topic", |channel, topic| (valid_target(&channel) && channel.starts_with('#'))
-        .then(|| Action::Topic { channel, topic: sanitize(&topic, 390, true) }));
-    action2!(linker, "kline", "kline", |mask, reason| (!mask.is_empty() && mask.len() <= 128 && !mask.starts_with(':') && !mask.contains(char::is_whitespace))
-        .then(|| Action::Kline { mask, reason: sanitize(&reason, MAX_REASON_BYTES, true) }));
-    action2!(linker, "gline", "gline", |mask, reason| (!mask.is_empty() && mask.len() <= 128 && !mask.starts_with(':') && !mask.contains(char::is_whitespace))
-        .then(|| Action::Gline { mask, reason: sanitize(&reason, MAX_REASON_BYTES, true) }));
-    action2!(linker, "squit", "squit", |server, reason| (!server.is_empty())
-        .then(|| Action::Squit { server, reason: sanitize(&reason, MAX_REASON_BYTES, true) }));
-    action2!(linker, "bot_part", "bot", |channel, reason| channel.starts_with('#')
-        .then(|| Action::BotPart { channel, reason: sanitize(&reason, MAX_REASON_BYTES, true) }));
-
-    linker.func_wrap("ferrix", "kick", |mut caller: Caller<'_, State>, cp: i32, cl: i32, np: i32, nl: i32, rp: i32, rl: i32| -> i32 {
-        let (Some(channel), Some(nick), Some(reason)) =
-            (read_string(&caller, cp, cl, 512), read_string(&caller, np, nl, 512), read_string(&caller, rp, rl, 1024))
-        else {
-            return 1;
-        };
-        if !channel.starts_with('#') || !valid_target(&channel) || !valid_target(&nick) {
-            caller.data_mut().call.refused.push("kick: invalid arguments".into());
-            return 1;
-        }
-        let mut reason = sanitize(&reason, MAX_REASON_BYTES, true);
-        if reason.is_empty() {
-            reason = format!("Kicked by {}", caller.data().name);
-        }
-        caller.data_mut().queue("kick", Action::Kick { channel, nick, reason })
-    })?;
-    linker.func_wrap("ferrix", "connect", |mut caller: Caller<'_, State>, p: i32, l: i32| -> i32 {
-        let Some(server) = read_string(&caller, p, l, 256) else { return 1 };
-        if server.is_empty() {
-            return 1;
-        }
-        caller.data_mut().queue("connect", Action::Connect { server })
-    })?;
-    linker.func_wrap("ferrix", "bot_join", |mut caller: Caller<'_, State>, p: i32, l: i32| -> i32 {
-        let Some(channel) = read_string(&caller, p, l, 512) else { return 1 };
-        if !channel.starts_with('#') || !valid_target(&channel) {
-            caller.data_mut().call.refused.push("bot_join: invalid channel".into());
-            return 1;
-        }
-        caller.data_mut().queue("bot", Action::BotJoin { channel })
-    })?;
-    linker.func_wrap("ferrix", "bot_say", |mut caller: Caller<'_, State>, p: i32, l: i32| -> i32 {
-        let Some(raw) = read_string(&caller, p, l, MAX_BOT_SAY_BYTES * 4) else { return 1 };
-        let Ok(request) = serde_json::from_str::<Value>(&raw) else {
-            caller.data_mut().call.refused.push(format!("bot_say: malformed JSON: {raw}"));
-            return 1;
-        };
-        let target_ok = request.get("target").and_then(Value::as_str).is_some_and(valid_target);
-        let text_ok = request.get("text").and_then(Value::as_str).is_some_and(|t| !t.is_empty());
-        if !target_ok || !text_ok {
-            caller.data_mut().call.refused.push(format!("bot_say: needs \"target\" and \"text\": {raw}"));
-            return 1;
-        }
-        caller.data_mut().queue("bot", Action::BotSay { request })
-    })?;
-    linker.func_wrap("ferrix", "http_request", |mut caller: Caller<'_, State>, p: i32, l: i32| -> i32 {
-        let Some(raw) = read_string(&caller, p, l, 64 * 1024) else { return -2 };
-        if !caller.data().granted("http") {
-            caller.data_mut().call.refused.push("http: not granted".into());
-            return -1;
-        }
-        let Ok(request) = serde_json::from_str::<Value>(&raw) else {
-            caller.data_mut().call.refused.push(format!("http_request: malformed JSON: {raw}"));
-            return -2;
-        };
-        let url_ok = request.get("url").and_then(Value::as_str).is_some_and(|u| u.starts_with("http://") || u.starts_with("https://"));
-        if !url_ok {
-            caller.data_mut().call.refused.push(format!("http_request: bad url: {raw}"));
-            return -2;
-        }
-        let state = caller.data_mut();
-        if state.http_inflight >= MAX_HTTP_INFLIGHT || state.call.actions.len() >= MAX_ACTIONS_PER_CALL {
-            state.call.refused.push("http_request: too many in flight".into());
-            return -3;
-        }
-        let id = state.next_http_id;
-        state.next_http_id += 1;
-        state.http_inflight += 1;
-        state.call.actions.push(Action::Http { id, request });
-        id
-    })?;
+            let Ok(request) = serde_json::from_str::<Value>(&raw) else {
+                caller
+                    .data_mut()
+                    .call
+                    .refused
+                    .push(format!("http_request: malformed JSON: {raw}"));
+                return -2;
+            };
+            let url_ok = request
+                .get("url")
+                .and_then(Value::as_str)
+                .is_some_and(|u| u.starts_with("http://") || u.starts_with("https://"));
+            if !url_ok {
+                caller
+                    .data_mut()
+                    .call
+                    .refused
+                    .push(format!("http_request: bad url: {raw}"));
+                return -2;
+            }
+            let state = caller.data_mut();
+            if state.http_inflight >= MAX_HTTP_INFLIGHT
+                || state.call.actions.len() >= MAX_ACTIONS_PER_CALL
+            {
+                state
+                    .call
+                    .refused
+                    .push("http_request: too many in flight".into());
+                return -3;
+            }
+            let id = state.next_http_id;
+            state.next_http_id += 1;
+            state.http_inflight += 1;
+            state.call.actions.push(Action::Http { id, request });
+            id
+        },
+    )?;
     Ok(())
 }
 
@@ -612,11 +883,18 @@ impl Plugin {
         let mut load_problems = Vec::new();
         for import in module.imports() {
             if import.module() != "ferrix" || !IMPORTS.iter().any(|(n, _)| *n == import.name()) {
-                load_problems.push(format!("unknown import {}.{}", import.module(), import.name()));
+                load_problems.push(format!(
+                    "unknown import {}.{}",
+                    import.module(),
+                    import.name()
+                ));
             }
         }
         if !load_problems.is_empty() {
-            bail!("ferrixd would refuse this module: {}", load_problems.join(", "));
+            bail!(
+                "ferrixd would refuse this module: {}",
+                load_problems.join(", ")
+            );
         }
         if needs_start_wiring(wasm) {
             bail!(
@@ -624,14 +902,20 @@ impl Plugin {
                  run `ferrix-mockhost wire-start <plugin.wasm>` to make it the start function"
             );
         }
-        let kv = world.kv.iter().map(|(k, v)| (k.clone(), v.clone().into_bytes())).collect();
+        let kv = world
+            .kv
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone().into_bytes()))
+            .collect();
         let mut store = Store::new(
             &engine,
             State {
                 name: name.to_owned(),
                 world,
                 kv,
-                limits: StoreLimitsBuilder::new().memory_size(DEFAULT_MAX_MEMORY).build(),
+                limits: StoreLimitsBuilder::new()
+                    .memory_size(DEFAULT_MAX_MEMORY)
+                    .build(),
                 random_pos: 0,
                 next_http_id: 1,
                 http_inflight: 0,
@@ -646,7 +930,9 @@ impl Plugin {
         let instance = linker
             .instantiate_and_start(&mut store, &module)
             .context("instantiating module (does the start function trap or run out of fuel?)")?;
-        let memory = instance.get_memory(&store, "memory").context("plugin must export its memory as `memory`")?;
+        let memory = instance
+            .get_memory(&store, "memory")
+            .context("plugin must export its memory as `memory`")?;
         let alloc = instance
             .get_typed_func::<i32, i32>(&store, "alloc")
             .context("plugin must export `alloc(i32) -> i32`")?;
@@ -656,7 +942,14 @@ impl Plugin {
                 hooks.insert(hook, func);
             }
         }
-        Ok(Plugin { store, memory, alloc, hooks, fuel: DEFAULT_FUEL, load_problems })
+        Ok(Plugin {
+            store,
+            memory,
+            alloc,
+            hooks,
+            fuel: DEFAULT_FUEL,
+            load_problems,
+        })
     }
 
     /// Does the plugin export `hook`?
@@ -674,7 +967,12 @@ impl Plugin {
     /// The plugin's key-value store as UTF-8 (lossy).
     #[must_use]
     pub fn kv(&self) -> BTreeMap<String, String> {
-        self.store.data().kv.iter().map(|(k, v)| (k.clone(), String::from_utf8_lossy(v).into_owned())).collect()
+        self.store
+            .data()
+            .kv
+            .iter()
+            .map(|(k, v)| (k.clone(), String::from_utf8_lossy(v).into_owned()))
+            .collect()
     }
 
     /// Change the scripted world between calls.
@@ -691,26 +989,40 @@ impl Plugin {
     /// Call `hook` with `payload`, following ferrixd's call sequence
     /// (`alloc` → write → call under fuel → interpret).
     pub fn call(&mut self, hook: &str, payload: &str) -> Outcome {
-        let observe = HOOKS.iter().find(|(h, _)| *h == hook).is_some_and(|(_, o)| *o);
+        let observe = HOOKS
+            .iter()
+            .find(|(h, _)| *h == hook)
+            .is_some_and(|(_, o)| *o);
         let Some(func) = self.hooks.get(hook).copied() else {
             return Outcome::default();
         };
         {
             let state = self.store.data_mut();
             state.call = Outcome::default();
-            state.allow_replace = matches!(hook, "ferrix_on_message" | "ferrix_on_message_v2" | "ferrix_on_private_message");
+            state.allow_replace = matches!(
+                hook,
+                "ferrix_on_message" | "ferrix_on_message_v2" | "ferrix_on_private_message"
+            );
         }
         let _ = self.store.set_fuel(self.fuel);
         let Ok(len) = i32::try_from(payload.len()) else {
-            return Outcome { trap: Some("payload too large".into()), ..Outcome::default() };
+            return Outcome {
+                trap: Some("payload too large".into()),
+                ..Outcome::default()
+            };
         };
         let ptr = match self.alloc.call(&mut self.store, len) {
             Ok(ptr) => ptr,
             Err(err) => return self.finish_trap(format!("alloc trapped: {err}")),
         };
-        if let Err(err) = self.memory.write(&mut self.store, ptr.max(0) as usize, payload.as_bytes()) {
+        if let Err(err) =
+            self.memory
+                .write(&mut self.store, ptr.max(0) as usize, payload.as_bytes())
+        {
             let mut out = std::mem::take(&mut self.store.data_mut().call);
-            out.trap = Some(format!("writing the payload at {ptr} failed ({err}); ferrixd allows the event"));
+            out.trap = Some(format!(
+                "writing the payload at {ptr} failed ({err}); ferrixd allows the event"
+            ));
             return out;
         }
         let _ = self.store.set_fuel(self.fuel);
@@ -735,10 +1047,19 @@ impl Plugin {
     fn finish_trap(&mut self, trap: String) -> Outcome {
         let state = self.store.data_mut();
         let logs = std::mem::take(&mut state.call.logs);
-        let http = state.call.actions.iter().filter(|a| matches!(a, Action::Http { .. })).count();
+        let http = state
+            .call
+            .actions
+            .iter()
+            .filter(|a| matches!(a, Action::Http { .. }))
+            .count();
         state.http_inflight = state.http_inflight.saturating_sub(http as u32);
         state.call = Outcome::default();
-        Outcome { trap: Some(trap), logs, ..Outcome::default() }
+        Outcome {
+            trap: Some(trap),
+            logs,
+            ..Outcome::default()
+        }
     }
 
     /// Call `ferrix_on_load` the way ferrixd does at load time.
@@ -747,7 +1068,8 @@ impl Plugin {
             Some(g) => g.iter().map(String::as_str).collect(),
             None => CAPABILITIES.to_vec(),
         };
-        let payload = serde_json::json!({"api": ABI_VERSION, "plugin": name, "granted": granted}).to_string();
+        let payload =
+            serde_json::json!({"api": ABI_VERSION, "plugin": name, "granted": granted}).to_string();
         self.call("ferrix_on_load", &payload)
     }
 }

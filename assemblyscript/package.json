@@ -1,6 +1,6 @@
 {
   "name": "ferrixd-plugin",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "AssemblyScript SDK for ferrixd WASM plugins (ABI 4)",
   "license": "GPL-3.0-or-later",
   "repository": { "type": "git", "url": "https://github.com/JosunLP/ferrixd-plugin-sdk", "directory": "assemblyscript" },

@@ -4,8 +4,13 @@ use ferrixd_plugin::{self as fx, BotSay, Json, Level, Verdict};
 
 fx::hook!(ferrix_on_load, |ev| {
     let api = ev.get("api").as_i64().unwrap_or(0);
-    fx::log_at(Level::Info, &format!("demo loaded: api={api} plugin={}", ev.str("plugin")));
-    let loads: i64 = fx::kv_get_string("loads").and_then(|v| v.parse().ok()).unwrap_or(0);
+    fx::log_at(
+        Level::Info,
+        &format!("demo loaded: api={api} plugin={}", ev.str("plugin")),
+    );
+    let loads: i64 = fx::kv_get_string("loads")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     fx::kv_set("loads", (loads + 1).to_string());
 });
 
@@ -22,7 +27,11 @@ fn on_message(ev: &Json) -> Verdict {
         fx::set_text(&rest.to_ascii_uppercase());
     } else if text == "!whoami" {
         let reply = match fx::user_info(source) {
-            Some(info) => format!("you are {}, account {}", info.str("nick"), info.opt_str("account").unwrap_or("none")),
+            Some(info) => format!(
+                "you are {}, account {}",
+                info.str("nick"),
+                info.opt_str("account").unwrap_or("none")
+            ),
             None => "who are you?".to_owned(),
         };
         fx::send_notice(source, &reply);
@@ -49,7 +58,10 @@ fx::hook!(ferrix_on_join, |ev| {
 });
 
 fx::hook!(ferrix_on_timer, |ev| {
-    fx::kv_set("last_tick", ev.get("tick").as_i64().unwrap_or(0).to_string());
+    fx::kv_set(
+        "last_tick",
+        ev.get("tick").as_i64().unwrap_or(0).to_string(),
+    );
 });
 
 fx::hook!(ferrix_on_bot_message, |ev| {

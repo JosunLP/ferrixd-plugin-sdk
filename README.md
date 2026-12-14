@@ -28,6 +28,21 @@ ferrixd's default budget is 5,000,000 per call.
 The demo plugin and what it does is described in
 [`examples/README.md`](examples/README.md).
 
+## Installing
+
+Release `.tar.gz`/`.zip` files on the
+[releases page](https://github.com/JosunLP/ferrixd-plugin-sdk/releases)
+carry each SDK, `ferrix-mockhost` binaries and the prebuilt demo plugins.
+Package managers:
+
+| Language | Install |
+|----------|---------|
+| Rust | `cargo add ferrixd-plugin` |
+| Go | `go get github.com/JosunLP/ferrixd-plugin-sdk/go@v1.0.0` |
+| AssemblyScript | `npm install ferrixd-plugin`, or clone this repository and `npm install path/to/ferrixd-plugin-sdk/assemblyscript` |
+| C, C++, Zig, Nim, D, Odin, C3 | copy the SDK directory from a release archive or vendor this repository |
+| mock host | `cargo install ferrix-mockhost`, or a binary from the release |
+
 ## Quick start
 
 ```sh
@@ -156,8 +171,14 @@ spec/abi.json            machine-readable ABI 4 summary
 tools/mockhost/          ferrix-mockhost: run, inspect and test plugins
 rust/ c/ zig/ go/ assemblyscript/ nim/ d/ odin/ c3/   the SDKs
 examples/<language>/     the demo plugin in each language
-scripts/                 install-toolchains.sh, test-all.sh, check-bindings.py
+scripts/                 install-toolchains.sh, test-all.sh, package-sdks.sh, check-bindings.py
 ```
+
+## Versioning
+
+The SDKs follow semantic versioning and target ferrixd plugin ABI 4
+(ferrixd 1.4.0 and later). See [CHANGELOG.md](CHANGELOG.md) and
+[RELEASING.md](RELEASING.md).
 
 ## License
 

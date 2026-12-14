@@ -10,7 +10,8 @@ starts [`release.yml`](.github/workflows/release.yml), which:
    conformance scenario (`STRICT=1 scripts/test-all.sh`);
 3. builds `ferrix-mockhost` for x86_64/aarch64 Linux, Apple Silicon macOS
    and x86_64 Windows;
-4. attaches the binaries, one archive per SDK (`scripts/package-sdks.sh`),
+4. attaches the binaries, one archive per SDK (`scripts/package-sdks.sh`; the
+   Rust SDK as its packaged `.crate`),
    `demo-plugins.tar.gz` and `SHA256SUMS` to the release;
 5. tags the Go module as `go/vX.Y.Z` (it lives in `go/`, so
    `go get github.com/JosunLP/ferrixd-plugin-sdk/go@vX.Y.Z` needs that tag).

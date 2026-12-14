@@ -39,7 +39,7 @@ Package managers:
 |----------|---------|
 | Rust | `cargo add ferrixd-plugin` |
 | Go | `go get github.com/JosunLP/ferrixd-plugin-sdk/go@v1.0.0` |
-| AssemblyScript | `npm install ferrixd-plugin` (or a git dependency on this repository's `assemblyscript/` directory) |
+| AssemblyScript | `npm install ferrixd-plugin`, or clone this repository and `npm install path/to/ferrixd-plugin-sdk/assemblyscript` |
 | C, C++, Zig, Nim, D, Odin, C3 | copy the SDK directory from a release archive or vendor this repository |
 | mock host | `cargo install ferrix-mockhost`, or a binary from the release |
 

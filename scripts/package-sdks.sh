@@ -22,6 +22,12 @@ pack() { # archive name, paths...
 }
 
 pack ferrixd-plugin-sdk-c c examples/c examples/cpp
+# The Rust SDK as the packaged crate (workspace metadata resolved), the same
+# file `cargo publish` would upload; a .crate file is a gzipped tarball.
+cargo package --quiet --allow-dirty --no-verify -p ferrixd-plugin
+version=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n1)
+cp "target/package/ferrixd-plugin-$version.crate" "$OUT/ferrixd-plugin-sdk-rust.crate"
+
 pack ferrixd-plugin-sdk-zig zig examples/zig
 pack ferrixd-plugin-sdk-go go examples/go
 pack ferrixd-plugin-sdk-assemblyscript assemblyscript examples/assemblyscript/assembly \

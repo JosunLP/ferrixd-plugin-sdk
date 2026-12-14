@@ -9,7 +9,7 @@
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, bail};
-use ferrix_mockhost::{Plugin, World, conformance, inspect};
+use ferrix_mockhost::{Plugin, World, conformance, inspect, wire_initialize};
 
 const USAGE: &str = "usage:
   ferrix-mockhost inspect <plugin.wasm>
@@ -17,7 +17,10 @@ const USAGE: &str = "usage:
   ferrix-mockhost call <plugin.wasm> <hook> <payload-json> [--world FILE] [--config KEY=VALUE]... [--grant CAP]... [--no-load]
       load the plugin (calling ferrix_on_load first unless --no-load), call one hook, print the outcome as JSON
   ferrix-mockhost conformance <plugin.wasm>...
-      run the demo-plugin scenario shared by every SDK example";
+      run the demo-plugin scenario shared by every SDK example
+  ferrix-mockhost wire-start <plugin.wasm> [<out.wasm>]
+      make the module's `_initialize` export its start function (TinyGo and other
+      reactor-style toolchains), rewriting the file in place unless <out.wasm> is given";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -50,6 +53,9 @@ fn run(args: &[String]) -> Result<ExitCode> {
             }
             if !info.has_memory {
                 problems.push("no `memory` export".to_owned());
+            }
+            if info.needs_start_wiring {
+                problems.push("`_initialize` is never called by ferrixd (run `ferrix-mockhost wire-start`)".to_owned());
             }
             if !info.has_alloc {
                 problems.push("no `alloc` export".to_owned());
@@ -106,6 +112,14 @@ fn run(args: &[String]) -> Result<ExitCode> {
             let out = plugin.call(hook, payload);
             println!("{}", serde_json::to_string_pretty(&out)?);
             Ok(if out.trap.is_some() { ExitCode::FAILURE } else { ExitCode::SUCCESS })
+        }
+        Some("wire-start") if (2..=3).contains(&args.len()) => {
+            let input = &args[1];
+            let output = args.get(2).unwrap_or(input);
+            let wired = wire_initialize(&read(input)?)?;
+            std::fs::write(output, wired).with_context(|| format!("writing {output}"))?;
+            println!("{output}: `_initialize` is now the start function");
+            Ok(ExitCode::SUCCESS)
         }
         Some("conformance") if args.len() > 1 => {
             let mut failed = false;

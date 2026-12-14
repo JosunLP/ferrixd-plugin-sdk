@@ -233,6 +233,8 @@ pub struct Inspection {
     pub has_memory: bool,
     pub has_alloc: bool,
     pub has_start: bool,
+    /// `_initialize` is exported but nothing calls it (see `wire_initialize`).
+    pub needs_start_wiring: bool,
 }
 
 fn engine() -> Engine {
@@ -271,6 +273,7 @@ pub fn inspect(wasm: &[u8]) -> Result<Inspection> {
         }
     }
     out.has_start = wasm_has_start_section(wasm);
+    out.needs_start_wiring = needs_start_wiring(wasm);
     Ok(out)
 }
 
@@ -615,6 +618,12 @@ impl Plugin {
         if !load_problems.is_empty() {
             bail!("ferrixd would refuse this module: {}", load_problems.join(", "));
         }
+        if needs_start_wiring(wasm) {
+            bail!(
+                "the module exports `_initialize` (its runtime setup), but ferrixd never calls it; \
+                 run `ferrix-mockhost wire-start <plugin.wasm>` to make it the start function"
+            );
+        }
         let kv = world.kv.iter().map(|(k, v)| (k.clone(), v.clone().into_bytes())).collect();
         let mut store = Store::new(
             &engine,
@@ -741,4 +750,100 @@ impl Plugin {
         let payload = serde_json::json!({"api": ABI_VERSION, "plugin": name, "granted": granted}).to_string();
         self.call("ferrix_on_load", &payload)
     }
+}
+
+/// Find the function index of an export by name (`None` if absent or not a function).
+fn exported_func(wasm: &[u8], wanted: &str) -> Option<u32> {
+    let mut pos = 8;
+    while pos < wasm.len() {
+        let id = wasm[pos];
+        let (size, read) = leb128(&wasm[pos + 1..]);
+        let body = pos + 1 + read;
+        if id == 7 {
+            let mut p = body;
+            let (count, r) = leb128(&wasm[p..]);
+            p += r;
+            for _ in 0..count {
+                let (len, r) = leb128(wasm.get(p..)?);
+                p += r;
+                let name = wasm.get(p..p + len)?;
+                p += len;
+                let kind = *wasm.get(p)?;
+                p += 1;
+                let (index, r) = leb128(wasm.get(p..)?);
+                p += r;
+                if kind == 0 && name == wanted.as_bytes() {
+                    return u32::try_from(index).ok();
+                }
+            }
+            return None;
+        }
+        pos = body + size;
+    }
+    None
+}
+
+/// Does the module need its `_initialize` export called before anything
+/// else (TinyGo, WASI-reactor style toolchains) without a start section to
+/// do it? ferrixd never calls `_initialize`.
+#[must_use]
+pub fn needs_start_wiring(wasm: &[u8]) -> bool {
+    exported_func(wasm, "_initialize").is_some() && !wasm_has_start_section(wasm)
+}
+
+fn push_leb(out: &mut Vec<u8>, mut v: usize) {
+    loop {
+        let byte = (v & 0x7f) as u8;
+        v >>= 7;
+        if v == 0 {
+            out.push(byte);
+            return;
+        }
+        out.push(byte | 0x80);
+    }
+}
+
+/// Make the module's `_initialize` export its start function, so the
+/// language runtime is initialized when ferrixd instantiates the plugin.
+///
+/// # Errors
+///
+/// Fails when there is no `_initialize` export or a start section already exists.
+pub fn wire_initialize(wasm: &[u8]) -> Result<Vec<u8>> {
+    if wasm.len() < 8 || &wasm[..4] != b"\0asm" {
+        bail!("not a wasm module");
+    }
+    if wasm_has_start_section(wasm) {
+        bail!("the module already has a start function");
+    }
+    let Some(index) = exported_func(wasm, "_initialize") else {
+        bail!("the module exports no `_initialize` function");
+    };
+    let mut start = Vec::new();
+    push_leb(&mut start, index as usize);
+    let mut section = vec![8u8];
+    push_leb(&mut section, start.len());
+    section.extend_from_slice(&start);
+
+    // The start section (id 8) goes after export (7) and before element (9),
+    // i.e. before the first section whose id is 9..=11 or the data count (12).
+    let mut out = wasm[..8].to_vec();
+    let mut pos = 8;
+    let mut inserted = false;
+    while pos < wasm.len() {
+        let id = wasm[pos];
+        let (size, read) = leb128(&wasm[pos + 1..]);
+        let end = pos + 1 + read + size;
+        if !inserted && (9..=12).contains(&id) {
+            out.extend_from_slice(&section);
+            inserted = true;
+        }
+        out.extend_from_slice(&wasm[pos..end]);
+        pos = end;
+    }
+    if !inserted {
+        bail!("module has no code section");
+    }
+    Module::new(&engine(), &out[..]).context("the rewritten module does not validate")?;
+    Ok(out)
 }

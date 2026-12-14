@@ -1,0 +1,12 @@
+#!/bin/sh
+# C compiler for Nim -> wasm32: zig's clang with wasi-libc *headers*. Nothing
+# from wasi-libc is linked (see ferrix_rt.c), so the plugin imports no WASI.
+# Host-library flags Nim adds for POSIX targets (-ldl, -lm) are dropped.
+for arg; do
+  shift
+  case "$arg" in
+    -ldl|-lm|-lrt|-lpthread) ;;
+    *) set -- "$@" "$arg" ;;
+  esac
+done
+exec "${ZIG:-zig}" cc -target wasm32-wasi -fno-sanitize=undefined "$@"

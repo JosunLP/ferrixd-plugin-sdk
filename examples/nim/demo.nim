@@ -1,0 +1,57 @@
+## The demo plugin (see examples/README.md) in Nim.
+##   nim c -o:demo_nim.wasm demo.nim
+import std/strutils
+import ferrix
+
+proc onLoad(ev: Json) =
+  logAt(lvInfo, "demo loaded: api=" & $ev["api"].toInt & " plugin=" & ev["plugin"].str)
+  let (found, stored) = kvGet("loads")
+  let loads = if found: toJson(stored).toInt else: 0
+  kvSet("loads", $(loads + 1))
+
+proc onMessage(ev: Json): Verdict =
+  let source = ev["source"].str
+  let target = ev["target"].str
+  let text = ev["text"].str
+  let badword = configOr("badword", "darn")
+  if badword.len > 0 and badword in text:
+    setReason("watch your language, " & source)
+    return Block
+  if text.startsWith("!shout "):
+    setText(text[7 .. ^1].toUpperAscii)
+  elif text == "!whoami":
+    let (found, info) = userInfo(source)
+    let reply = if found: "you are " & info["nick"].str & ", account " & info["account"].str("none")
+                else: "who are you?"
+    sendNotice(source, reply)
+  elif text == "!dice":
+    let r = randomBytes(1)
+    let roll = if r.len > 0: int(r[0]) mod 6 + 1 else: 1
+    sendMessage(target, source & " rolled " & $roll)
+  elif text == "!members":
+    let (_, members) = channelMembers(target)
+    let n = members.len
+    var reply = $n & " members"
+    if n > 0: reply.add ", first: " & members[0].str
+    sendMessage(target, reply)
+  Allow
+
+proc onJoin(ev: Json) =
+  let nick = ev["nick"].str
+  let channel = ev["channel"].str
+  if cmpIgnoreCase(channel, configOr("welcome_channel", "#lobby")) == 0:
+    sendNotice(nick, "Welcome to " & channel & ", " & nick & "!")
+
+proc onTimer(ev: Json) =
+  kvSet("last_tick", $ev["tick"].toInt)
+
+proc onBotMessage(ev: Json) =
+  let channel = ev["channel"]
+  let target = if channel.isString: channel.str else: ev["source"].str
+  botSay(target, "echo: " & ev["text"].str, replyTo = ev["msgid"].str)
+
+exportHook("ferrix_on_load", onLoad)
+exportHook("ferrix_on_message_v2", onMessage)
+exportHook("ferrix_on_join", onJoin)
+exportHook("ferrix_on_timer", onTimer)
+exportHook("ferrix_on_bot_message", onBotMessage)

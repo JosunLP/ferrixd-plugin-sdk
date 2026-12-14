@@ -25,7 +25,11 @@ impl Json {
     /// Parse a complete JSON document.
     #[must_use]
     pub fn parse(text: &str) -> Option<Json> {
-        let mut p = Parser { s: text.as_bytes(), i: 0, depth: 0 };
+        let mut p = Parser {
+            s: text.as_bytes(),
+            i: 0,
+            depth: 0,
+        };
         let value = p.value()?;
         p.ws();
         (p.i == p.s.len()).then_some(value)
@@ -35,7 +39,10 @@ impl Json {
     #[must_use]
     pub fn get(&self, key: &str) -> &Json {
         match self {
-            Json::Object(fields) => fields.iter().find(|(k, _)| k == key).map_or(&NULL, |(_, v)| v),
+            Json::Object(fields) => fields
+                .iter()
+                .find(|(k, _)| k == key)
+                .map_or(&NULL, |(_, v)| v),
             _ => &NULL,
         }
     }
@@ -72,7 +79,9 @@ impl Json {
     #[must_use]
     pub fn as_i64(&self) -> Option<i64> {
         match self {
-            Json::Number(n) if n.fract() == 0.0 && n.abs() < 9.007_199_254_740_992e15 => Some(*n as i64),
+            Json::Number(n) if n.fract() == 0.0 && n.abs() < 9.007_199_254_740_992e15 => {
+                Some(*n as i64)
+            }
             _ => None,
         }
     }
@@ -125,7 +134,10 @@ impl Json {
     /// Strings of an array, skipping non-strings.
     #[must_use]
     pub fn strings(&self) -> Vec<String> {
-        self.items().iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()
+        self.items()
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect()
     }
 
     /// Serialize back to JSON text.
@@ -331,10 +343,19 @@ impl Parser<'_> {
 
     fn number(&mut self) -> Option<Json> {
         let start = self.i;
-        while self.i < self.s.len() && matches!(self.s[self.i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9') {
+        while self.i < self.s.len()
+            && matches!(
+                self.s[self.i],
+                b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
+            )
+        {
             self.i += 1;
         }
-        std::str::from_utf8(&self.s[start..self.i]).ok()?.parse().ok().map(Json::Number)
+        std::str::from_utf8(&self.s[start..self.i])
+            .ok()?
+            .parse()
+            .ok()
+            .map(Json::Number)
     }
 
     fn hex4(&mut self) -> Option<u32> {
@@ -379,7 +400,9 @@ impl Parser<'_> {
             b't' => '\t',
             b'u' => {
                 let hi = self.hex4()?;
-                let code = if (0xD800..0xDC00).contains(&hi) && self.s.get(self.i..self.i + 2) == Some(b"\\u") {
+                let code = if (0xD800..0xDC00).contains(&hi)
+                    && self.s.get(self.i..self.i + 2) == Some(b"\\u")
+                {
                     self.i += 2;
                     let lo = self.hex4()?;
                     if !(0xDC00..0xE000).contains(&lo) {
@@ -405,7 +428,10 @@ mod tests {
 
     #[test]
     fn parses_payloads() {
-        let v = Json::parse(r#"{"a":"x\"y\u00fc\ud83d\ude00","n":null,"b":true,"i":-12,"arr":[1,"two",{"k":[]}]}"#).unwrap();
+        let v = Json::parse(
+            r#"{"a":"x\"y\u00fc\ud83d\ude00","n":null,"b":true,"i":-12,"arr":[1,"two",{"k":[]}]}"#,
+        )
+        .unwrap();
         assert_eq!(v.str("a"), "x\"y\u{fc}\u{1f600}");
         assert!(v.get("n").is_null());
         assert!(v.opt_str("n").is_none());
@@ -417,14 +443,27 @@ mod tests {
 
     #[test]
     fn rejects_garbage() {
-        for bad in ["", "{", r#"{"a"}"#, r#"{"a":1,}"#, "[1 2]", r#""\x""#, "nul", "{} x"] {
+        for bad in [
+            "",
+            "{",
+            r#"{"a"}"#,
+            r#"{"a":1,}"#,
+            "[1 2]",
+            r#""\x""#,
+            "nul",
+            "{} x",
+        ] {
             assert!(Json::parse(bad).is_none(), "{bad}");
         }
     }
 
     #[test]
     fn round_trips() {
-        let o = object([("t", "a\"b\n\u{1}".into()), ("r", Json::Null), ("n", 5i64.into())]);
+        let o = object([
+            ("t", "a\"b\n\u{1}".into()),
+            ("r", Json::Null),
+            ("n", 5i64.into()),
+        ]);
         assert_eq!(o.to_json(), r#"{"t":"a\"b\n\u0001","r":null,"n":5}"#);
         assert_eq!(Json::parse(&o.to_json()).unwrap(), o);
     }

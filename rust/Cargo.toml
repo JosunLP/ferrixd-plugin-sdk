@@ -8,6 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 keywords = ["ferrixd", "irc", "wasm", "plugin"]
 categories = ["wasm", "api-bindings"]
+readme = "README.md"
 
 [lib]
 name = "ferrixd_plugin"

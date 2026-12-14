@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] — 2026-12-14
+
+The first release: plugin SDKs for ferrixd's plugin ABI 4 in ten languages,
+a mock host to run and test plugins without a server, and a conformance
+scenario that every SDK's demo plugin passes.
+
+### Added
+
+- **SDKs** for Rust (`ferrixd-plugin` crate), C (`c/ferrix.h`), C++
+  (`c/ferrix.hpp`), Zig, Go (TinyGo), AssemblyScript (`ferrixd-plugin`
+  package), Nim, D (LDC, betterC), Odin and C3. Each binds all 27 `ferrix`
+  host imports, provides a JSON reader and quoter tuned for wasmi's fuel
+  model, typed wrappers (including the length protocol of query imports)
+  and a way to export hooks.
+- **`ferrix-mockhost`**, a test host with ferrixd's engine configuration and
+  host-function contracts: `inspect`, `call`, `conformance`, `wire-start`
+  (adds a start section to TinyGo modules that export `_initialize`) and
+  `--version`.
+- **`spec/abi.json`**, a machine-readable summary of plugin ABI 4, and
+  `scripts/check-bindings.py`, which checks every SDK against it.
+- **The demo plugin** in every language (`examples/`), and a 53-check
+  conformance scenario covering hooks, host queries, actions, the bot
+  pseudo-client, escaped and large payloads, fuel and memory growth.
+- **Scripts and CI**: `scripts/install-toolchains.sh`,
+  `scripts/test-all.sh`, `scripts/package-sdks.sh`, a CI workflow (rustfmt,
+  clippy, every SDK built and tested) and a release workflow that attaches
+  `ferrix-mockhost` binaries for four platforms, SDK archives, the demo
+  plugins and `SHA256SUMS` to a GitHub release.
+
+### Compatibility
+
+- Targets ferrixd plugin ABI 4, which ferrixd has provided since 1.4.0;
+  written and tested against the ABI reference of ferrixd 1.8.0.
+
+[Unreleased]: https://github.com/JosunLP/ferrixd-plugin-sdk/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/JosunLP/ferrixd-plugin-sdk/releases/tag/v1.0.0

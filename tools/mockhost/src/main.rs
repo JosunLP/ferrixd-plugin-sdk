@@ -20,7 +20,8 @@ const USAGE: &str = "usage:
       run the demo-plugin scenario shared by every SDK example
   ferrix-mockhost wire-start <plugin.wasm> [<out.wasm>]
       make the module's `_initialize` export its start function (TinyGo and other
-      reactor-style toolchains), rewriting the file in place unless <out.wasm> is given";
+      reactor-style toolchains), rewriting the file in place unless <out.wasm> is given
+  ferrix-mockhost --version";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -38,24 +39,36 @@ fn read(path: &str) -> Result<Vec<u8>> {
 }
 
 fn plugin_name(path: &str) -> String {
-    std::path::Path::new(path).file_stem().map_or_else(|| "plugin".into(), |s| s.to_string_lossy().into_owned())
+    std::path::Path::new(path)
+        .file_stem()
+        .map_or_else(|| "plugin".into(), |s| s.to_string_lossy().into_owned())
 }
 
 fn run(args: &[String]) -> Result<ExitCode> {
     match args.first().map(String::as_str) {
+        Some("--version" | "-V" | "version") => {
+            println!("ferrix-mockhost {} (plugin ABI 4)", env!("CARGO_PKG_VERSION"));
+            Ok(ExitCode::SUCCESS)
+        }
         Some("inspect") => {
             let [_, path] = args else { bail!("{USAGE}") };
             let info = inspect(&read(path)?)?;
             println!("{}", serde_json::to_string_pretty(&info)?);
             let mut problems = Vec::new();
             if !info.foreign_imports.is_empty() {
-                problems.push(format!("imports outside the ferrix ABI: {}", info.foreign_imports.join(", ")));
+                problems.push(format!(
+                    "imports outside the ferrix ABI: {}",
+                    info.foreign_imports.join(", ")
+                ));
             }
             if !info.has_memory {
                 problems.push("no `memory` export".to_owned());
             }
             if info.needs_start_wiring {
-                problems.push("`_initialize` is never called by ferrixd (run `ferrix-mockhost wire-start`)".to_owned());
+                problems.push(
+                    "`_initialize` is never called by ferrixd (run `ferrix-mockhost wire-start`)"
+                        .to_owned(),
+                );
             }
             if !info.has_alloc {
                 problems.push("no `alloc` export".to_owned());
@@ -68,7 +81,9 @@ fn run(args: &[String]) -> Result<ExitCode> {
             }
         }
         Some("call") => {
-            let [_, path, hook, payload, rest @ ..] = args else { bail!("{USAGE}") };
+            let [_, path, hook, payload, rest @ ..] = args else {
+                bail!("{USAGE}")
+            };
             let mut world = World::default();
             let mut grants: Vec<String> = Vec::new();
             let mut load = true;
@@ -77,7 +92,8 @@ fn run(args: &[String]) -> Result<ExitCode> {
                 match flag.as_str() {
                     "--world" => {
                         let file = it.next().context("--world needs a file")?;
-                        let text = std::fs::read_to_string(file).with_context(|| format!("reading {file}"))?;
+                        let text = std::fs::read_to_string(file)
+                            .with_context(|| format!("reading {file}"))?;
                         let config = std::mem::take(&mut world.config);
                         world = serde_json::from_str(&text).context("parsing the world file")?;
                         world.config.extend(config);
@@ -87,7 +103,9 @@ fn run(args: &[String]) -> Result<ExitCode> {
                         let (k, v) = kv.split_once('=').context("--config needs KEY=VALUE")?;
                         world.config.insert(k.to_owned(), v.to_owned());
                     }
-                    "--grant" => grants.push(it.next().context("--grant needs a capability")?.clone()),
+                    "--grant" => {
+                        grants.push(it.next().context("--grant needs a capability")?.clone())
+                    }
                     "--no-load" => load = false,
                     other => bail!("unknown flag {other}\n{USAGE}"),
                 }
@@ -111,7 +129,11 @@ fn run(args: &[String]) -> Result<ExitCode> {
             }
             let out = plugin.call(hook, payload);
             println!("{}", serde_json::to_string_pretty(&out)?);
-            Ok(if out.trap.is_some() { ExitCode::FAILURE } else { ExitCode::SUCCESS })
+            Ok(if out.trap.is_some() {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            })
         }
         Some("wire-start") if (2..=3).contains(&args.len()) => {
             let input = &args[1];
@@ -125,7 +147,9 @@ fn run(args: &[String]) -> Result<ExitCode> {
             let mut failed = false;
             for path in &args[1..] {
                 match conformance::run(&read(path)?) {
-                    Ok((checks, fuel)) => println!("PASS {path} ({checks} checks, max fuel {fuel})"),
+                    Ok((checks, fuel)) => {
+                        println!("PASS {path} ({checks} checks, max fuel {fuel})")
+                    }
                     Err(failures) => {
                         failed = true;
                         println!("FAIL {path}");
@@ -135,7 +159,11 @@ fn run(args: &[String]) -> Result<ExitCode> {
                     }
                 }
             }
-            Ok(if failed { ExitCode::FAILURE } else { ExitCode::SUCCESS })
+            Ok(if failed {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            })
         }
         _ => {
             eprintln!("{USAGE}");

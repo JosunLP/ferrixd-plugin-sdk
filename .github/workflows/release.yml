@@ -1,0 +1,166 @@
+name: release
+
+# Publishing a GitHub Release (tag `vX.Y.Z`) starts this workflow. It checks
+# that the tag matches the versions in the repository, runs the full SDK test
+# suite, builds ferrix-mockhost for four platforms, packs every SDK and the
+# demo plugins, attaches all of it with SHA-256 checksums to that release and
+# tags the Go module (`go/vX.Y.Z`). See RELEASING.md.
+#
+# `workflow_dispatch` runs the same builds as a dry run: nothing is uploaded.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sanity:
+    name: tag matches version
+    runs-on: ubuntu-24.04
+    steps:
+      # The repository uses SHA-256 object IDs; actions/checkout initialises
+      # a SHA-1 repository and cannot fetch them.
+      - name: Check out
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
+      - name: Compare the tag with Cargo.toml and package.json
+        run: |
+          cargo_ver=$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n1)
+          npm_ver=$(sed -n 's/.*"version": "\([^"]*\)".*/\1/p' assemblyscript/package.json | head -n1)
+          echo "Cargo.toml $cargo_ver, assemblyscript/package.json $npm_ver"
+          [ "$cargo_ver" = "$npm_ver" ] || { echo "::error::Cargo.toml and package.json disagree"; exit 1; }
+          grep -q "^## \[$cargo_ver\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no [$cargo_ver] section"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = release ]; then
+            tag=${GITHUB_REF_NAME#v}
+            [ "$tag" = "$cargo_ver" ] || { echo "::error::tag v$tag does not match version $cargo_ver"; exit 1; }
+          fi
+
+  sdks:
+    name: SDKs and demo plugins
+    needs: sanity
+    runs-on: ubuntu-24.04
+    steps:
+      # The repository uses SHA-256 object IDs; actions/checkout initialises
+      # a SHA-1 repository and cannot fetch them.
+      - name: Check out
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install clang and wasm-ld
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Install language toolchains
+        run: scripts/install-toolchains.sh > "$RUNNER_TEMP/toolchains.sh"
+      - name: Build every demo plugin and run the conformance scenario
+        run: |
+          source "$RUNNER_TEMP/toolchains.sh"
+          STRICT=1 scripts/test-all.sh
+      - name: Pack the SDKs and the demo plugins
+        run: scripts/package-sdks.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdks
+          path: dist/*
+
+  mockhost:
+    name: ferrix-mockhost ${{ matrix.target }}
+    needs: sanity
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm }
+          - { target: aarch64-apple-darwin, os: macos-14 }
+          - { target: x86_64-pc-windows-msvc, os: windows-2022 }
+    steps:
+      # The repository uses SHA-256 object IDs; actions/checkout initialises
+      # a SHA-1 repository and cannot fetch them.
+      - name: Check out
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        shell: bash
+        run: cargo build --release --locked -p ferrix-mockhost
+      - name: Pack
+        shell: bash
+        run: |
+          mkdir -p dist
+          name=ferrix-mockhost-${{ matrix.target }}
+          mkdir "$name"
+          cp LICENSE tools/mockhost/README.md "$name/"
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/ferrix-mockhost.exe "$name/"
+            "$name/ferrix-mockhost.exe" --version
+            7z a -bd "dist/$name.zip" "$name" >/dev/null
+          else
+            cp target/release/ferrix-mockhost "$name/"
+            "$name/ferrix-mockhost" --version
+            tar czf "dist/$name.tar.gz" "$name"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mockhost-${{ matrix.target }}
+          path: dist/*
+
+  publish:
+    name: attach to the release
+    needs: [sdks, mockhost]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Tag the Go module
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The Go module lives in go/, so `go get …/go@vX.Y.Z` needs the tag go/vX.Y.Z.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/go/$GITHUB_REF_NAME" -f sha="$GITHUB_SHA"

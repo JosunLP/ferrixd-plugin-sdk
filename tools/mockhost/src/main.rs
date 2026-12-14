@@ -47,7 +47,10 @@ fn plugin_name(path: &str) -> String {
 fn run(args: &[String]) -> Result<ExitCode> {
     match args.first().map(String::as_str) {
         Some("--version" | "-V" | "version") => {
-            println!("ferrix-mockhost {} (plugin ABI 4)", env!("CARGO_PKG_VERSION"));
+            println!(
+                "ferrix-mockhost {} (plugin ABI 4)",
+                env!("CARGO_PKG_VERSION")
+            );
             Ok(ExitCode::SUCCESS)
         }
         Some("inspect") => {

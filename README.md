@@ -1,6 +1,6 @@
 # ferrixd plugin SDK
 
-SDKs for writing [ferrixd](https://github.com/JosunLP/ferrixd) server plugins
+SDKs for writing [ferrixd](https://github.com/ferrixd/ferrixd) server plugins
 in every language that can produce a plain WebAssembly module, plus a mock
 host to run and test plugins without a server.
 
@@ -31,14 +31,14 @@ The demo plugin and what it does is described in
 ## Installing
 
 Release `.tar.gz`/`.zip` files on the
-[releases page](https://github.com/JosunLP/ferrixd-plugin-sdk/releases)
+[releases page](https://github.com/ferrixd/ferrixd-plugin-sdk/releases)
 carry each SDK, `ferrix-mockhost` binaries and the prebuilt demo plugins.
 Package managers:
 
 | Language | Install |
 |----------|---------|
 | Rust | `cargo add ferrixd-plugin` |
-| Go | `go get github.com/JosunLP/ferrixd-plugin-sdk/go@v1.0.0` |
+| Go | `go get github.com/ferrixd/ferrixd-plugin-sdk/go@latest` (1.0.0 itself was published as `github.com/JosunLP/ferrixd-plugin-sdk/go`) |
 | AssemblyScript | `npm install ferrixd-plugin`, or clone this repository and `npm install path/to/ferrixd-plugin-sdk/assemblyscript` |
 | C, C++, Zig, Nim, D, Odin, C3 | copy the SDK directory from a release archive or vendor this repository |
 | mock host | `cargo install ferrix-mockhost`, or a binary from the release |

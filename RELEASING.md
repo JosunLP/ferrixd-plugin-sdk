@@ -14,7 +14,7 @@ starts [`release.yml`](.github/workflows/release.yml), which:
    Rust SDK as its packaged `.crate`),
    `demo-plugins.tar.gz` and `SHA256SUMS` to the release;
 5. tags the Go module as `go/vX.Y.Z` (it lives in `go/`, so
-   `go get github.com/JosunLP/ferrixd-plugin-sdk/go@vX.Y.Z` needs that tag).
+   `go get github.com/ferrixd/ferrixd-plugin-sdk/go@vX.Y.Z` needs that tag).
 
 A `workflow_dispatch` run of the workflow builds everything without
 uploading anything: use it as a dry run.

@@ -1,6 +1,6 @@
 # ferrixd-plugin
 
-Rust SDK for [ferrixd](https://github.com/JosunLP/ferrixd) WebAssembly
+Rust SDK for [ferrixd](https://github.com/ferrixd/ferrixd) WebAssembly
 plugins (plugin ABI 4): typed wrappers for all 27 `ferrix` host imports, a
 small allocation-light JSON reader, and the `hook!` macro that exports a hook.
 
@@ -24,7 +24,7 @@ cargo build --release --target wasm32-unknown-unknown
 
 Test the result with `ferrix-mockhost` (`cargo install ferrix-mockhost`).
 SDKs for nine other languages, the ABI summary and the full demo plugin are
-in the [ferrixd-plugin-sdk](https://github.com/JosunLP/ferrixd-plugin-sdk)
+in the [ferrixd-plugin-sdk](https://github.com/ferrixd/ferrixd-plugin-sdk)
 repository.
 
 License: GPL-3.0-or-later.

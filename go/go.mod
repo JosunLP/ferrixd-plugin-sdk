@@ -1,3 +1,3 @@
-module github.com/JosunLP/ferrixd-plugin-sdk/go
+module github.com/ferrixd/ferrixd-plugin-sdk/go
 
 go 1.22

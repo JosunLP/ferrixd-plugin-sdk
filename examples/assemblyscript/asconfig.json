@@ -1,0 +1,10 @@
+{
+  "options": {
+    "outFile": "../../build/demo_assemblyscript.wasm",
+    "optimizeLevel": 3,
+    "shrinkLevel": 1,
+    "noAssert": false,
+    "runtime": "incremental",
+    "use": ["abort="]
+  }
+}

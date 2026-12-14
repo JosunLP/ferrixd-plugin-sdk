@@ -1,0 +1,29 @@
+// The raw `ferrix` imports, exactly as ferrixd declares them.
+
+@external("ferrix", "log") export declare function log(ptr: usize, len: i32): void;
+@external("ferrix", "log_at") export declare function log_at(level: i32, ptr: usize, len: i32): void;
+@external("ferrix", "set_text") export declare function set_text(ptr: usize, len: i32): void;
+@external("ferrix", "set_reason") export declare function set_reason(ptr: usize, len: i32): void;
+@external("ferrix", "kv_set") export declare function kv_set(k: usize, kl: i32, v: usize, vl: i32): i32;
+@external("ferrix", "kv_get") export declare function kv_get(k: usize, kl: i32, out: usize, cap: i32): i32;
+@external("ferrix", "now_ms") export declare function now_ms(): i64;
+@external("ferrix", "channel_members") export declare function channel_members(c: usize, cl: i32, out: usize, cap: i32): i32;
+@external("ferrix", "user_info") export declare function user_info(n: usize, nl: i32, out: usize, cap: i32): i32;
+@external("ferrix", "user_channels") export declare function user_channels(n: usize, nl: i32, out: usize, cap: i32): i32;
+@external("ferrix", "channel_info") export declare function channel_info(c: usize, cl: i32, out: usize, cap: i32): i32;
+@external("ferrix", "server_info") export declare function server_info(out: usize, cap: i32): i32;
+@external("ferrix", "config_get") export declare function config_get(k: usize, kl: i32, out: usize, cap: i32): i32;
+@external("ferrix", "random_bytes") export declare function random_bytes(out: usize, len: i32): i32;
+@external("ferrix", "send_notice") export declare function send_notice(t: usize, tl: i32, p: usize, l: i32): i32;
+@external("ferrix", "send_message") export declare function send_message(t: usize, tl: i32, p: usize, l: i32): i32;
+@external("ferrix", "kick") export declare function kick(c: usize, cl: i32, n: usize, nl: i32, r: usize, rl: i32): i32;
+@external("ferrix", "set_mode") export declare function set_mode(c: usize, cl: i32, m: usize, ml: i32): i32;
+@external("ferrix", "set_topic") export declare function set_topic(c: usize, cl: i32, t: usize, tl: i32): i32;
+@external("ferrix", "kline") export declare function kline(m: usize, ml: i32, r: usize, rl: i32): i32;
+@external("ferrix", "gline") export declare function gline(m: usize, ml: i32, r: usize, rl: i32): i32;
+@external("ferrix", "connect") export declare function connect(n: usize, nl: i32): i32;
+@external("ferrix", "squit") export declare function squit(s: usize, sl: i32, r: usize, rl: i32): i32;
+@external("ferrix", "http_request") export declare function http_request(p: usize, l: i32): i32;
+@external("ferrix", "bot_join") export declare function bot_join(c: usize, cl: i32): i32;
+@external("ferrix", "bot_part") export declare function bot_part(c: usize, cl: i32, r: usize, rl: i32): i32;
+@external("ferrix", "bot_say") export declare function bot_say(p: usize, l: i32): i32;

@@ -1,0 +1,82 @@
+// The demo plugin (see examples/README.md) in Odin.
+package demo
+
+import fx "ferrix:ferrix"
+
+@(export, link_name = "ferrix_on_load")
+on_load :: proc "c" (ptr, length: i32) -> i32 {
+	context = fx.begin()
+	ev := fx.payload(ptr, length)
+	fx.log_at(.Info, fx.cat("demo loaded: api=", fx.itoa(fx.to_int(fx.get(ev, "api"))), " plugin=", fx.str(fx.get(ev, "plugin"))))
+	stored, found := fx.kv_get("loads")
+	loads := fx.to_int(fx.Json(stored)) if found else 0
+	fx.kv_set("loads", fx.itoa(loads + 1))
+	return fx.ALLOW
+}
+
+@(export, link_name = "ferrix_on_message_v2")
+on_message :: proc "c" (ptr, length: i32) -> i32 {
+	context = fx.begin()
+	ev := fx.payload(ptr, length)
+	source := fx.str(fx.get(ev, "source"))
+	target := fx.str(fx.get(ev, "target"))
+	text := fx.str(fx.get(ev, "text"))
+	badword := fx.config_or("badword", "darn")
+	if len(badword) > 0 && fx.contains(text, badword) {
+		fx.set_reason(fx.cat("watch your language, ", source))
+		return fx.BLOCK
+	}
+	switch {
+	case fx.starts_with(text, "!shout "):
+		fx.set_text(fx.to_upper_ascii(text[7:]))
+	case text == "!whoami":
+		info, ok := fx.user_info(source)
+		reply := "who are you?"
+		if ok {
+			reply = fx.cat("you are ", fx.str(fx.get(info, "nick")), ", account ", fx.str(fx.get(info, "account"), "none"))
+		}
+		fx.send_notice(source, reply)
+	case text == "!dice":
+		r: [1]u8
+		fx.random_bytes(r[:])
+		fx.send_message(target, fx.cat(source, " rolled ", fx.itoa(i64(r[0] % 6 + 1))))
+	case text == "!members":
+		members, _ := fx.channel_members(target)
+		n := fx.count(members)
+		reply := fx.cat(fx.itoa(i64(n)), " members")
+		if n > 0 {
+			reply = fx.cat(reply, ", first: ", fx.str(fx.at(members, 0)))
+		}
+		fx.send_message(target, reply)
+	}
+	return fx.ALLOW
+}
+
+@(export, link_name = "ferrix_on_join")
+on_join :: proc "c" (ptr, length: i32) -> i32 {
+	context = fx.begin()
+	ev := fx.payload(ptr, length)
+	nick := fx.str(fx.get(ev, "nick"))
+	channel := fx.str(fx.get(ev, "channel"))
+	if fx.equal_fold_ascii(channel, fx.config_or("welcome_channel", "#lobby")) {
+		fx.send_notice(nick, fx.cat("Welcome to ", channel, ", ", nick, "!"))
+	}
+	return fx.ALLOW
+}
+
+@(export, link_name = "ferrix_on_timer")
+on_timer :: proc "c" (ptr, length: i32) -> i32 {
+	context = fx.begin()
+	fx.kv_set("last_tick", fx.itoa(fx.to_int(fx.get(fx.payload(ptr, length), "tick"))))
+	return fx.ALLOW
+}
+
+@(export, link_name = "ferrix_on_bot_message")
+on_bot_message :: proc "c" (ptr, length: i32) -> i32 {
+	context = fx.begin()
+	ev := fx.payload(ptr, length)
+	channel := fx.get(ev, "channel")
+	target := fx.str(channel) if fx.is_string(channel) else fx.str(fx.get(ev, "source"))
+	fx.bot_say(target, fx.cat("echo: ", fx.str(fx.get(ev, "text"))), fx.str(fx.get(ev, "msgid")))
+	return fx.ALLOW
+}

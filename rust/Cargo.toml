@@ -1,0 +1,13 @@
+[package]
+name = "ferrixd-plugin"
+description = "SDK for ferrixd WASM plugins (ABI 4)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+keywords = ["ferrixd", "irc", "wasm", "plugin"]
+categories = ["wasm", "api-bindings"]
+
+[lib]
+name = "ferrixd_plugin"

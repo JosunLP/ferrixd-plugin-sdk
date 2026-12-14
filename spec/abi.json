@@ -1,0 +1,81 @@
+{
+  "abi": 4,
+  "module": "ferrix",
+  "notes": "Machine-readable summary of the ferrixd plugin ABI (docs/reference/plugin-abi.md in ferrixd). Every SDK in this repository binds exactly these imports and hooks; tools/check-bindings.py verifies it.",
+  "required_exports": {
+    "memory": "linear memory",
+    "alloc": { "params": ["i32"], "results": ["i32"] }
+  },
+  "hooks": {
+    "veto": {
+      "ferrix_on_message": "raw text (v1; ignored when _v2 is exported)",
+      "ferrix_on_message_v2": ["source", "target", "text"],
+      "ferrix_on_private_message": ["source", "target", "text"],
+      "ferrix_on_join": ["nick", "channel"],
+      "ferrix_on_nick": ["old", "new"],
+      "ferrix_on_topic": ["nick", "channel", "topic"],
+      "ferrix_on_part": ["nick", "channel", "reason"],
+      "ferrix_on_kick": ["nick", "channel", "target", "reason"],
+      "ferrix_on_mode": ["nick", "channel", "modes"],
+      "ferrix_on_invite": ["nick", "channel", "target"]
+    },
+    "observe": {
+      "ferrix_on_connect": ["nick", "user", "host", "account"],
+      "ferrix_on_quit": ["nick", "reason"],
+      "ferrix_on_away": ["nick", "message"],
+      "ferrix_on_account": ["nick", "account"],
+      "ferrix_on_timer": ["tick", "now_ms"],
+      "ferrix_on_load": ["api", "plugin", "granted"],
+      "ferrix_on_http_response": ["id", "status", "headers", "body", "error"],
+      "ferrix_on_bot_message": ["source", "account", "target", "channel", "private", "text", "msgid"]
+    },
+    "signature": { "params": ["i32", "i32"], "results": ["i32"] }
+  },
+  "imports": {
+    "log":             { "params": ["i32", "i32"], "results": [] },
+    "log_at":          { "params": ["i32", "i32", "i32"], "results": [] },
+    "set_text":        { "params": ["i32", "i32"], "results": [] },
+    "set_reason":      { "params": ["i32", "i32"], "results": [] },
+    "kv_set":          { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"] },
+    "kv_get":          { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"] },
+    "now_ms":          { "params": [], "results": ["i64"] },
+    "channel_members": { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"] },
+    "user_info":       { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"] },
+    "user_channels":   { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"] },
+    "channel_info":    { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"] },
+    "server_info":     { "params": ["i32", "i32"], "results": ["i32"] },
+    "config_get":      { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"] },
+    "random_bytes":    { "params": ["i32", "i32"], "results": ["i32"] },
+    "send_notice":     { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"], "capability": "send_notice" },
+    "send_message":    { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"], "capability": "send_message" },
+    "kick":            { "params": ["i32", "i32", "i32", "i32", "i32", "i32"], "results": ["i32"], "capability": "kick" },
+    "set_mode":        { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"], "capability": "mode" },
+    "set_topic":       { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"], "capability": "topic" },
+    "kline":           { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"], "capability": "kline" },
+    "gline":           { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"], "capability": "gline" },
+    "connect":         { "params": ["i32", "i32"], "results": ["i32"], "capability": "connect" },
+    "squit":           { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"], "capability": "squit" },
+    "http_request":    { "params": ["i32", "i32"], "results": ["i32"], "capability": "http" },
+    "bot_join":        { "params": ["i32", "i32"], "results": ["i32"], "capability": "bot" },
+    "bot_part":        { "params": ["i32", "i32", "i32", "i32"], "results": ["i32"], "capability": "bot" },
+    "bot_say":         { "params": ["i32", "i32"], "results": ["i32"], "capability": "bot" }
+  },
+  "limits": {
+    "fuel_per_call": 5000000,
+    "max_memory_bytes": 16777216,
+    "text_bytes": 400,
+    "reason_bytes": 200,
+    "target_bytes": 64,
+    "random_bytes": 256,
+    "actions_per_call": 4,
+    "actions_per_minute": 120,
+    "network_actions_per_minute": 10,
+    "http_inflight": 4,
+    "http_response_bytes": 262144,
+    "bot_say_bytes": 4000,
+    "kv_keys": 256,
+    "kv_key_bytes": 128,
+    "kv_value_bytes": 8192,
+    "kv_total_bytes": 65536
+  }
+}

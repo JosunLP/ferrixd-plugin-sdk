@@ -1,0 +1,10 @@
+target/
+/build/
+node_modules/
+zig-cache/
+.zig-cache/
+zig-out/
+nimcache/
+*.o
+*.wasm
+.toolchains/

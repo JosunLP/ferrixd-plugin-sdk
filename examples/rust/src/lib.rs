@@ -1,0 +1,63 @@
+//! The demo plugin (see `examples/README.md`) in Rust.
+
+use ferrixd_plugin::{self as fx, BotSay, Json, Level, Verdict};
+
+fx::hook!(ferrix_on_load, |ev| {
+    let api = ev.get("api").as_i64().unwrap_or(0);
+    fx::log_at(Level::Info, &format!("demo loaded: api={api} plugin={}", ev.str("plugin")));
+    let loads: i64 = fx::kv_get_string("loads").and_then(|v| v.parse().ok()).unwrap_or(0);
+    fx::kv_set("loads", (loads + 1).to_string());
+});
+
+fx::hook!(ferrix_on_message_v2, |ev| on_message(ev));
+
+fn on_message(ev: &Json) -> Verdict {
+    let (source, target, text) = (ev.str("source"), ev.str("target"), ev.str("text"));
+    let badword = fx::config_or("badword", "darn");
+    if !badword.is_empty() && text.contains(&badword) {
+        fx::set_reason(&format!("watch your language, {source}"));
+        return Verdict::Block;
+    }
+    if let Some(rest) = text.strip_prefix("!shout ") {
+        fx::set_text(&rest.to_ascii_uppercase());
+    } else if text == "!whoami" {
+        let reply = match fx::user_info(source) {
+            Some(info) => format!("you are {}, account {}", info.str("nick"), info.opt_str("account").unwrap_or("none")),
+            None => "who are you?".to_owned(),
+        };
+        fx::send_notice(source, &reply);
+    } else if text == "!dice" {
+        let mut b = [0u8; 1];
+        fx::random_bytes(&mut b);
+        fx::send_message(target, &format!("{source} rolled {}", b[0] % 6 + 1));
+    } else if text == "!members" {
+        let members = fx::channel_members(target).unwrap_or_default();
+        let reply = match members.first() {
+            Some(first) => format!("{} members, first: {first}", members.len()),
+            None => "0 members".to_owned(),
+        };
+        fx::send_message(target, &reply);
+    }
+    Verdict::Allow
+}
+
+fx::hook!(ferrix_on_join, |ev| {
+    let (nick, channel) = (ev.str("nick"), ev.str("channel"));
+    if channel.eq_ignore_ascii_case(&fx::config_or("welcome_channel", "#lobby")) {
+        fx::send_notice(nick, &format!("Welcome to {channel}, {nick}!"));
+    }
+});
+
+fx::hook!(ferrix_on_timer, |ev| {
+    fx::kv_set("last_tick", ev.get("tick").as_i64().unwrap_or(0).to_string());
+});
+
+fx::hook!(ferrix_on_bot_message, |ev| {
+    let target = ev.opt_str("channel").unwrap_or(ev.str("source"));
+    fx::bot_say(&BotSay {
+        target,
+        text: &format!("echo: {}", ev.str("text")),
+        reply_to: ev.opt_str("msgid"),
+        notice: false,
+    });
+});

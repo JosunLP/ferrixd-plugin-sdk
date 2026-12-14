@@ -1,0 +1,10 @@
+{
+  "name": "demo-assemblyscript",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "asc assembly/index.ts --config asconfig.json"
+  },
+  "dependencies": { "ferrixd-plugin": "file:../../assemblyscript" },
+  "devDependencies": { "assemblyscript": "^0.28.0" }
+}

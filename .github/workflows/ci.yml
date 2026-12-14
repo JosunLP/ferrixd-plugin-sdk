@@ -1,0 +1,44 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  sdks:
+    runs-on: ubuntu-24.04
+    steps:
+      # The repository uses SHA-256 object IDs; actions/checkout initialises
+      # a SHA-1 repository and cannot fetch them.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --oneline
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install clang and wasm-ld
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - uses: actions/cache@v4
+        with:
+          path: .toolchains
+          key: toolchains-${{ hashFiles('scripts/install-toolchains.sh') }}
+      - name: Install language toolchains
+        run: scripts/install-toolchains.sh > "$RUNNER_TEMP/toolchains.sh"
+      - name: Build every demo plugin and run the conformance scenario
+        run: |
+          source "$RUNNER_TEMP/toolchains.sh"
+          STRICT=1 scripts/test-all.sh

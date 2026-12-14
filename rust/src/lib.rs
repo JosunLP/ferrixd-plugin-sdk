@@ -1,4 +1,4 @@
-//! Rust SDK for [ferrixd](https://github.com/JosunLP/ferrixd) WASM plugins (ABI 4).
+//! Rust SDK for [ferrixd](https://github.com/ferrixd/ferrixd) WASM plugins (ABI 4).
 //!
 //! ```no_run
 //! use ferrixd_plugin::{self as fx, Json, Verdict};

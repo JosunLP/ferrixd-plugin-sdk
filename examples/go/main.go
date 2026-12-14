@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	fx "github.com/JosunLP/ferrixd-plugin-sdk/go/ferrix"
+	fx "github.com/ferrixd/ferrixd-plugin-sdk/go/ferrix"
 )
 
 func main() {}

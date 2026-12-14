@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The project moved to the `ferrixd` GitHub organization. The Go module path
+  is now `github.com/ferrixd/ferrixd-plugin-sdk/go`; the `go/v1.0.0` tag still
+  declares the old path `github.com/JosunLP/ferrixd-plugin-sdk/go`, so the new
+  path resolves from the next release on.
+
 ## [1.0.0] — 2026-12-14
 
 The first release: plugin SDKs for ferrixd's plugin ABI 4 in ten languages,
@@ -40,5 +47,5 @@ scenario that every SDK's demo plugin passes.
 - Targets ferrixd plugin ABI 4, which ferrixd has provided since 1.4.0;
   written and tested against the ABI reference of ferrixd 1.8.0.
 
-[Unreleased]: https://github.com/JosunLP/ferrixd-plugin-sdk/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/JosunLP/ferrixd-plugin-sdk/releases/tag/v1.0.0
+[Unreleased]: https://github.com/ferrixd/ferrixd-plugin-sdk/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ferrixd/ferrixd-plugin-sdk/releases/tag/v1.0.0
